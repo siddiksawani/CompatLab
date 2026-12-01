@@ -66,6 +66,23 @@ The daily timer runs at 02:00 UTC with up to ten minutes of jitter. The hourly r
 
 An upload failure is reported by archive name and leaves that archive pending while the spool continues. The service exits unsuccessfully if any archive failed. Each successful upload is still audited using its original capture time and skipped on the next retry.
 
+The restricted receiver also accepts the exact read-only command `status`, returning
+bounded aggregate capacity fields without archive names or retention side effects.
+Health checks warn below 50 GiB free space (10 GiB before the upload reserve), at
+18 GiB of retained archives (2 GiB before the archive cap), or when capacity cannot
+be checked. Messages stay stable so ordinary byte changes do not send new alerts.
+The 25-hour backup-age check remains independent. Storage rejections identify either
+insufficient destination space or the archive cap even when SSH closes stdin early.
+
+When upgrading an existing receiver, install the reviewed release's
+`infra/backup-receiver.py` as root-owned mode 644 at
+`/usr/local/lib/compatlab/backup-receiver.py` on the backup host before deploying
+the new health check. Keep the existing restricted key and forced command intact.
+Verify from the VPS with `sudo ssh -F /etc/compatlab/ssh_config compatlab-backup status`.
+An old receiver rejects this command and is reported unavailable, never healthy.
+Capacity recovery requires freeing reviewed, regenerable storage or increasing
+capacity; do not weaken the reserve or run blanket shared-host Docker cleanup.
+
 ```sh
 sudo systemctl start compatlab-backup.service
 sudo systemctl status compatlab-backup.timer compatlab-backup-retry.timer

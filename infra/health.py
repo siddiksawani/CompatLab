@@ -5,18 +5,47 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import time
 import urllib.request
 
-from deploy import CONFIG, CURRENT, STATE, admin, environment, healthy_web, worker
+from deploy import CONFIG, CURRENT, STATE, admin, environment, healthy_web, run, worker
 from release import atomic_write
 
 
 def read_state(name, fallback):
     path = STATE / name
     return json.loads(path.read_text()) if path.exists() else fallback
+
+
+def backup_capacity_problems():
+    try:
+        config = environment(CONFIG / "backup.env")
+        target = re.fullmatch(r"([a-zA-Z0-9_][a-zA-Z0-9_.@-]*):(/[a-zA-Z0-9_./-]+)", config["BACKUP_SSH_TARGET"])
+        if config.get("BACKUP_TRANSPORT") != "restricted" or not target or ".." in target[2].split("/"):
+            raise ValueError("Capacity monitoring requires the restricted backup receiver.")
+        output = run(["ssh", "-F", config.get("BACKUP_SSH_CONFIG", str(CONFIG / "ssh_config")),
+                      "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=5",
+                      "-oServerAliveInterval=5", "-oServerAliveCountMax=1", target[1], "status"], timeout=15)
+        if len(output) > 4096:
+            raise ValueError("Oversized backup capacity response.")
+        remote = json.loads(output)
+        fields = ("schemaVersion", "freeBytes", "retainedBytes", "maxBytes", "reserveBytes")
+        if not isinstance(remote, dict) or any(type(remote.get(k)) is not int or remote[k] < 0 for k in fields):
+            raise ValueError("Invalid backup capacity response.")
+        gib = 1024**3
+        if remote["schemaVersion"] != 1 or remote["maxBytes"] != 20 * gib or remote["reserveBytes"] != 40 * gib:
+            raise ValueError("Unexpected backup storage policy.")
+        issues = []
+        if remote["freeBytes"] < 50 * gib:
+            issues.append("The off-host backup destination has less than 50 GiB free; uploads reserve 40 GiB.")
+        if remote["retainedBytes"] >= 18 * gib:
+            issues.append("The off-host backup archive store has 2 GiB or less remaining before its 20 GiB limit.")
+        return issues
+    except Exception:
+        return ["The off-host backup destination capacity could not be checked."]
 
 
 def problems():
@@ -49,6 +78,7 @@ def problems():
             issues.append("The worker VM has less than 8 GiB free disk space.")
     except Exception:
         issues.append("The dedicated worker VM cannot be reached over WireGuard.")
+    issues.extend(backup_capacity_problems())
     failure = read_state("last-failure.json", {}).get("failedAt", 0)
     success = read_state("last-success.json", {}).get("completedAt", 0)
     if failure > success:
