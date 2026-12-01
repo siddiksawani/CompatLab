@@ -152,20 +152,46 @@ async function upload(archive, name) {
         stdio: ["pipe", "pipe", "pipe"],
         timeout: 3_600_000,
       });
-      let receipt = "";
+      let receipt = "",
+        oversized = false;
       child.stdout.on("data", (chunk) => {
+        if (oversized) return;
+        if (Buffer.byteLength(receipt) + chunk.length > 4096) {
+          oversized = true;
+          child.kill("SIGKILL");
+          return;
+        }
         receipt += chunk.toString();
-        if (receipt.length > 4096) child.kill("SIGKILL");
       });
       child.stderr.resume();
       const completed = new Promise((resolve, reject) => {
         child.on("error", reject);
-        child.on("exit", (code) =>
+        child.on("close", (code) =>
           code === 0 ? resolve() : reject(new Error("Off-host backup transfer failed.")),
         );
       });
       try {
-        await Promise.all([completed, pipeline(createReadStream(archive), child.stdin)]);
+        // A receiver can reject before reading stdin. Drain its bounded response
+        // before deciding which error to report, so EPIPE cannot hide the cause.
+        const results = await Promise.allSettled([
+          completed,
+          pipeline(createReadStream(archive), child.stdin),
+        ]);
+        if (oversized || results.some((result) => result.status === "rejected")) {
+          let rejection;
+          try {
+            if (!oversized) rejection = JSON.parse(receipt);
+          } catch {}
+          if (rejection?.schemaVersion === 1) {
+            if (rejection.error === "destination_low_space")
+              throw new Error(
+                "Off-host backup destination has insufficient free space (40 GiB reserve).",
+              );
+            if (rejection.error === "archive_capacity_exceeded")
+              throw new Error("Off-host backup archive storage would exceed its 20 GiB limit.");
+          }
+          throw new Error("Off-host backup transfer failed.");
+        }
       } finally {
         if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
         await completed.catch(() => {});

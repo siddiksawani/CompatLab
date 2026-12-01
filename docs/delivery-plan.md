@@ -1,5 +1,12 @@
 # Delivery sequence
 
+Backup-capacity follow-up: query aggregate destination capacity through the existing
+restricted receiver, warn before its disk reserve/archive cap blocks uploads, and
+retain specific storage rejection errors when stdin closes early. Preserve encrypted
+receipt verification, independent spool retries and the separate backup-age alert.
+Upgrade the receiver from reviewed source before the health-check rollout; qualify
+read-only status, malformed responses, threshold boundaries and early rejection.
+
 Read-availability follow-up: share only unfinished server-rendered evidence reads, with bounded
 concurrency, queue size, callers and wait time. Retry a short explicit busy response at most once.
 Preserve fresh selection after invalidation and no work on reads. At production ingress, failed
