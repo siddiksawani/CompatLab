@@ -19,6 +19,25 @@ NAME = "compatlab-2026-12-01T02-00-00.000Z-00000000-0000-0000-0000-000000000001.
 
 
 class ReceiverCapacityTests(unittest.TestCase):
+    def test_status_skips_archives_removed_by_concurrent_retention(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            removed = root / NAME
+            removed.write_bytes(b"expired")
+            current = root / NAME.replace("000001.clb", "000002.clb")
+            current.write_bytes(b"current")
+            original_lstat = Path.lstat
+
+            def concurrent_retention(path):
+                if path == removed:
+                    path.unlink()
+                return original_lstat(path)
+
+            with patch.object(Path, "lstat", side_effect=concurrent_retention, autospec=True):
+                self.assertEqual(receiver.dispatch("status", root)["retainedBytes"], 7)
+            self.assertEqual(current.read_bytes(), b"current")
+            self.assertFalse((root / ".upload.lock").exists())
+
     def test_status_has_no_retention_or_write_side_effects(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

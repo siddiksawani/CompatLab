@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import time
@@ -30,7 +31,18 @@ def archives(directory):
 
 def capacity(directory):
     # Status never performs retention or opens the upload lock for writing.
-    retained = sum(p.stat().st_size for p in archives(directory) if p.stat().st_mtime >= time.time() - 7 * 86400)
+    retained = 0
+    cutoff = time.time() - 7 * 86400
+    for path in Path(directory).iterdir():
+        if not re.fullmatch(NAME, path.name):
+            continue
+        try:
+            entry = path.lstat()
+        except FileNotFoundError:
+            # Upload retention can remove an entry after the directory listing.
+            continue
+        if stat.S_ISREG(entry.st_mode) and entry.st_mtime >= cutoff:
+            retained += entry.st_size
     return {"schemaVersion": 1, "freeBytes": shutil.disk_usage(directory).free,
             "retainedBytes": retained, "maxBytes": MAX_BYTES, "reserveBytes": FLOOR_BYTES}
 
