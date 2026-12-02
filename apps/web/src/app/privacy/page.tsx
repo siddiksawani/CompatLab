@@ -30,8 +30,8 @@ export default function Privacy() {
         that rotates daily, groups IPv6 addresses by /64, and is removed after seven days. Raw
         addresses are not stored in the catalog. The default deployment does not log successful
         requests. Proxy error diagnostics exclude request objects (including addresses, URLs and
-        headers), user IDs and response headers. There is no advertising or third-party browser
-        analytics integration.
+        headers), user IDs, response headers and raw error fields. There is no advertising or
+        third-party browser analytics integration.
       </p>
       <p>
         For successful package-version lookups, we retain the public package name, exact version,

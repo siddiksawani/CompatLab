@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -328,6 +329,49 @@ try {
     !(proxyLogs.stdout + proxyLogs.stderr).includes(marker),
     "Proxy errors retained private request data.",
   );
+  await container(
+    `${prefix}-stream`,
+    "--network",
+    prefix,
+    "--network-alias",
+    "web",
+    ...hardened,
+    "--memory",
+    "128m",
+    images.COMPATLAB_WEB_IMAGE,
+    "node",
+    "-e",
+    `require('node:http').createServer((req, res) => {
+      if (req.url === '/healthz') return res.end('ready');
+      res.writeHead(503, { 'content-type': 'application/octet-stream', 'set-cookie': '${marker}' });
+      const timer = setInterval(() => res.write(Buffer.alloc(65536, 'x')), 5);
+      res.on('close', () => clearInterval(timer));
+    }).listen(3000, '0.0.0.0');`,
+  );
+  await ready(`${origin}/healthz`);
+  await new Promise((resolve, reject) => {
+    const socket = createConnection(Number(new URL(origin).port), "127.0.0.1");
+    socket.setTimeout(5000, () => socket.destroy(new Error("Streaming fixture did not respond.")));
+    socket.once("error", reject);
+    socket.once("connect", () =>
+      socket.write(
+        `GET /stream?secret=${marker} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer ${marker}\r\nCookie: session=${marker}\r\n\r\n`,
+      ),
+    );
+    socket.once("data", () => {
+      socket.resetAndDestroy();
+      resolve();
+    });
+  });
+  for (let attempt = 0; ; attempt++) {
+    const content = (
+      await docker("exec", `${prefix}-proxy`, "cat", "/var/log/compatlab/proxy.json")
+    ).stdout;
+    if (content.includes("aborting with incomplete response")) break;
+    assert.ok(attempt < 50, "The connection reset did not exercise the proxy warning.");
+    await sleep(100);
+  }
+  await docker("rm", "--force", `${prefix}-stream`);
   const retainedLogs = {};
   for (const filename of ["proxy.json", "responses.json"]) {
     const path = `/var/log/compatlab/${filename}`;
@@ -344,6 +388,7 @@ try {
       assert.equal(entry.resp_headers, undefined);
       assert.equal(entry.user_id, undefined);
       assert.equal(entry.upstream_request, undefined);
+      assert.equal(entry.error, undefined);
     }
     if (filename === "responses.json") {
       assert.ok(entries.some((entry) => entry.status === 503));
@@ -393,6 +438,7 @@ try {
       "maintenance permissions",
       "proxy error redaction",
       "bounded private diagnostics survive proxy replacement",
+      "partial-response connection reset omits raw errors and private headers",
     ],
     images,
   };

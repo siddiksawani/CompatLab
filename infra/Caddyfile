@@ -7,6 +7,7 @@
         request delete
         user_id delete
         upstream_request delete
+        error delete
       }
     }
   }
@@ -25,6 +26,7 @@
         request delete
         user_id delete
         upstream_request delete
+        error delete
       }
     }
   }
@@ -55,6 +57,7 @@
         request delete
         resp_headers delete
         user_id delete
+        error delete
       }
     }
   }

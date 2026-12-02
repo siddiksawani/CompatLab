@@ -30,7 +30,8 @@ Proxy warnings/errors also persist in `compatlab-prod_proxy_logs`, independently
 of container replacement. `/var/log/compatlab/proxy.json` records reverse-proxy
 warnings and request-processing errors; `responses.json` records only 5xx response
 status, timing and sizes. Request objects (including IPs, paths, queries and
-headers), user IDs and response headers are removed. These logs cannot identify
+headers), user IDs, response headers and raw error fields are removed. The latter
+can contain connection addresses even after request objects are deleted. These logs cannot identify
 the affected page; correlate timestamps with external monitor incidents.
 Each file is mode `0600`, rolls at 10 MiB and keeps at most three compressed
 rotations. Rolled files older than 14 days are removed on rotation; this is not
@@ -43,7 +44,8 @@ sudo docker compose --project-name compatlab-prod --env-file /opt/compatlab/curr
 ```
 
 Do not remove the log volume during release cleanup. Deployment qualification
-induces 502 and 503 responses, verifies private query/header sentinels are absent,
+induces 502 and 503 responses and a partial-response connection reset, verifies
+raw error fields and private query/header sentinels are absent,
 and replaces the proxy container while retaining the recorded diagnostics.
 
 To retry a failed deploy after fixing its cause, rerun the **Deploy production** job in Actions. If the complete workflow is rerun after publication, the publisher deliberately refuses to replace existing artifacts; rerun only the deploy job. To roll back manually, use `sudo compatlab-deploy rollback <commit-from-/var/lib/compatlab-deploy/previous>`. Only the previous successful release is eligible. A newer merge can subsequently deploy normally.
