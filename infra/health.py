@@ -20,7 +20,36 @@ def read_state(name, fallback):
     return json.loads(path.read_text()) if path.exists() else fallback
 
 
-def backup_capacity_problems():
+BACKUP_SPACE = "Backup destination free-space warning: alert below 50 GiB; recovery needs 55 GiB for 10 minutes; uploads reserve 40 GiB."
+BACKUP_ARCHIVES = "Backup archive capacity warning: alert at 18 GiB; recovery needs at most 17 GiB for 10 minutes; limit is 20 GiB."
+CAPACITY_UNAVAILABLE = "The off-host backup destination capacity could not be checked."
+LEGACY_CAPACITY = {
+    "The off-host backup destination has less than 50 GiB free; uploads reserve 40 GiB.": BACKUP_SPACE,
+    "The off-host backup archive store has 2 GiB or less remaining before its 20 GiB limit.": BACKUP_ARCHIVES,
+}
+
+
+def capacity_warning(key, was_active, unhealthy, recovered, recovery, now):
+    if not was_active:
+        recovery.pop(key, None)
+        return unhealthy
+    if not recovered:
+        recovery.pop(key, None)
+        return True
+    pending = recovery.get(key, {})
+    since, last = pending.get("since", now), pending.get("last", now)
+    if not 0 <= since <= last <= now or now - last > 300:
+        since = now
+    if now - since >= 600:
+        recovery.pop(key, None)
+        return False
+    recovery[key] = {"since": since, "last": now}
+    return True
+
+
+def backup_capacity_problems(previous=(), recovery=None, now=None):
+    recovery = {} if recovery is None else recovery
+    now = time.time() if now is None else now
     try:
         config = environment(CONFIG / "backup.env")
         target = re.fullmatch(r"([a-zA-Z0-9_][a-zA-Z0-9_.@-]*):(/[a-zA-Z0-9_./-]+)", config["BACKUP_SSH_TARGET"])
@@ -39,16 +68,19 @@ def backup_capacity_problems():
         if remote["schemaVersion"] != 1 or remote["maxBytes"] != 20 * gib or remote["reserveBytes"] != 40 * gib:
             raise ValueError("Unexpected backup storage policy.")
         issues = []
-        if remote["freeBytes"] < 50 * gib:
-            issues.append("The off-host backup destination has less than 50 GiB free; uploads reserve 40 GiB.")
-        if remote["retainedBytes"] >= 18 * gib:
-            issues.append("The off-host backup archive store has 2 GiB or less remaining before its 20 GiB limit.")
+        if capacity_warning("space", BACKUP_SPACE in previous, remote["freeBytes"] < 50 * gib,
+                            remote["freeBytes"] >= 55 * gib, recovery, now):
+            issues.append(BACKUP_SPACE)
+        if capacity_warning("archives", BACKUP_ARCHIVES in previous, remote["retainedBytes"] >= 18 * gib,
+                            remote["retainedBytes"] <= 17 * gib, recovery, now):
+            issues.append(BACKUP_ARCHIVES)
         return issues
     except Exception:
-        return ["The off-host backup destination capacity could not be checked."]
+        recovery.clear()
+        return [issue for issue in (BACKUP_SPACE, BACKUP_ARCHIVES) if issue in previous] + [CAPACITY_UNAVAILABLE]
 
 
-def problems():
+def problems(previous=(), recovery=None, now=None):
     issues = []
     try:
         if not healthy_web():
@@ -78,7 +110,7 @@ def problems():
             issues.append("The worker VM has less than 8 GiB free disk space.")
     except Exception:
         issues.append("The dedicated worker VM cannot be reached over WireGuard.")
-    issues.extend(backup_capacity_problems())
+    issues.extend(backup_capacity_problems(previous, recovery, now))
     failure = read_state("last-failure.json", {}).get("failedAt", 0)
     success = read_state("last-success.json", {}).get("completedAt", 0)
     if failure > success:
@@ -104,20 +136,74 @@ def send(subject, body, identity):
     return result["id"]
 
 
+def components(issues):
+    names = {
+        BACKUP_SPACE: "backup storage", BACKUP_ARCHIVES: "backup storage",
+        CAPACITY_UNAVAILABLE: "backup storage",
+        "No verified off-host backup captured within the last 25 hours.": "backups",
+        "Website health check is failing.": "website",
+        "Catalog health could not be read.": "catalog",
+        "The execution worker is unavailable or its admission guard is closed.": "execution worker",
+        "The dedicated worker VM cannot be reached over WireGuard.": "execution worker",
+        "The worker VM has less than 8 GiB free disk space.": "worker storage",
+        "The VPS has less than 15 GiB free disk space.": "VPS storage",
+        "A scan has been waiting or running for more than 15 minutes.": "scan queue",
+        "At least three scans have failed because of infrastructure in the last 24 hours.": "scan execution",
+        "The latest production deployment failed; inspect its deployment log.": "deployment",
+        "The weekly Cloudflare network check failed or is overdue.": "Cloudflare network check",
+        "Cloudflare published different networks. Review cloudflare-candidate.json and update the allowlist through a PR.": "Cloudflare network check",
+    }
+    return ", ".join(sorted({names.get(issue, "operations") for issue in issues}))
+
+
+def notification(previous, current, test=False):
+    added = sorted(set(current) - set(previous))
+    resolved = sorted(set(previous) - set(current))
+    if test:
+        subject = "CompatLab: alert test"
+    elif added or not resolved:
+        subject = f"CompatLab: {components(added or current)} warning"
+    else:
+        active_components = {components([issue]) for issue in current}
+        recovered = sorted({components([issue]) for issue in resolved} - active_components)
+        if recovered:
+            subject = f"CompatLab: {', '.join(recovered)} recovered"
+            if current:
+                subject += "; other issues remain"
+        else:
+            subject = f"CompatLab: {components(current)} warning updated"
+    sections = []
+    if current:
+        sections.append("Active issues:\n" + "\n".join("- " + issue for issue in current))
+    if resolved:
+        sections.append("Resolved issues:\n" + "\n".join("- " + issue for issue in resolved))
+    if not current:
+        sections.append("All monitored checks are currently healthy.")
+    if all(components([issue]) not in ("website", "catalog") for issue in [*previous, *current]):
+        sections.append("This notification concerns operational checks; it does not report a website outage or website recovery.")
+    return subject, "\n\n".join(sections)
+
+
 def main():
     test = sys.argv[1:] == ["test"]
     state_name = "health-test.json" if test else "health.json"
     previous = read_state(state_name, {"issues": [], "sentAt": 0})
-    current = problems()
+    previous["issues"] = sorted(LEGACY_CAPACITY.get(issue, issue) for issue in previous["issues"])
+    recovery = previous.get("capacityRecovery", {}).copy()
+    now = time.time()
+    observed = previous.get("observedIssues", previous["issues"])
+    current = problems(observed, recovery, now)
     changed = current != previous["issues"]
-    reminder = bool(current) and time.time() - previous["sentAt"] > 86400
+    reminder = bool(current) and now - previous["sentAt"] > 86400
+    observation = {**previous, "observedIssues": current, "capacityRecovery": recovery}
+    atomic_write(STATE / state_name, json.dumps(observation))
     if test or changed or reminder:
-        subject = "CompatLab: alert test" if test else "CompatLab: attention required" if current else "CompatLab: service recovered"
-        body = "\n".join(current) if current else "Website, worker, backup, disk and deployment checks are healthy."
+        subject, body = notification(previous["issues"], current, test)
         body += "\n\nOperator access: ssh vps\nStatus: sudo compatlab-admin status\nLogs: sudo journalctl -u compatlab-health -u compatlab-backup --since today\nWebsite: https://compatlab.me\n"
         identity = "compatlab-" + hashlib.sha256(json.dumps([subject, current, previous["sentAt"]]).encode()).hexdigest()
         receipt = send(subject, body, identity)
-        atomic_write(STATE / state_name, json.dumps({"issues": current, "sentAt": time.time(), "receipt": receipt}))
+        state = {**observation, "issues": current, "sentAt": now, "receipt": receipt}
+        atomic_write(STATE / state_name, json.dumps(state))
         print(json.dumps({"emailAccepted": True, "issues": current, "receipt": receipt}))
     else:
         print(json.dumps({"issues": current, "emailSent": False}))

@@ -71,7 +71,10 @@ bounded aggregate capacity fields without archive names or retention side effect
 Health checks warn below 50 GiB free space (10 GiB before the upload reserve), at
 18 GiB of retained archives (2 GiB before the archive cap), or when capacity cannot
 be checked. Messages stay stable so ordinary byte changes do not send new alerts.
-The 25-hour backup-age check remains independent. Storage rejections identify either
+An active free-space warning clears only after at least 55 GiB free for ten
+minutes of successful checks; an archive warning requires at most 17 GiB for the
+same period. A failed check, a gap over five minutes, or a new threshold breach
+restarts recovery. The 25-hour backup-age check remains independent. Storage rejections identify either
 insufficient destination space or the archive cap even when SSH closes stdin early.
 
 When upgrading an existing receiver, install the reviewed release's
@@ -138,7 +141,11 @@ See Cloudflare's [Browser Integrity Check](https://developers.cloudflare.com/waf
 
 ## Monitoring and persistence
 
-`compatlab-health.timer` checks local website/database health, the selected matrix's worker guard, queue age, infrastructure failures, backup capture age, VPS/VM disk space, deployment failures and the Cloudflare range check. It emails on state changes and daily while a problem persists; recovery sends one email. An email accepted by Resend is not proof of inbox delivery. Confirm the launch test in the recipient inbox.
+`compatlab-health.timer` checks local website/database health, the selected matrix's worker guard, queue age, infrastructure failures, backup capture age, VPS/VM disk space, deployment failures and the Cloudflare range check. It emails on state changes and daily while a problem persists. Subjects name the
+affected components, and recovery lists what resolved alongside any remaining
+issues. Backup/storage notifications explicitly distinguish themselves from
+website availability. Capacity warnings use sustained recovery as described above;
+other incident and recovery checks remain immediate. An email accepted by Resend is not proof of inbox delivery. Confirm the launch test in the recipient inbox.
 
 Run `sudo python3 /opt/compatlab/current/infra/health.py test` for an alert test. The test stores its own receipt and leaves scheduled incident, recovery and reminder tracking intact. Inspect `sudo journalctl -u compatlab-health --since today` for delivery errors. The VPS cannot email during a complete VPS or outbound-network outage. Add an independent external HTTPS monitor for `https://compatlab.me/healthz` and test its alert separately.
 
