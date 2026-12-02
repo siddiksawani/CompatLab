@@ -186,19 +186,21 @@ def main():
     previous["issues"] = sorted(LEGACY_CAPACITY.get(issue, issue) for issue in previous["issues"])
     recovery = previous.get("capacityRecovery", {}).copy()
     now = time.time()
-    current = problems(previous["issues"], recovery, now)
+    observed = previous.get("observedIssues", previous["issues"])
+    current = problems(observed, recovery, now)
     changed = current != previous["issues"]
     reminder = bool(current) and now - previous["sentAt"] > 86400
+    observation = {**previous, "observedIssues": current, "capacityRecovery": recovery}
+    atomic_write(STATE / state_name, json.dumps(observation))
     if test or changed or reminder:
         subject, body = notification(previous["issues"], current, test)
         body += "\n\nOperator access: ssh vps\nStatus: sudo compatlab-admin status\nLogs: sudo journalctl -u compatlab-health -u compatlab-backup --since today\nWebsite: https://compatlab.me\n"
         identity = "compatlab-" + hashlib.sha256(json.dumps([subject, current, previous["sentAt"]]).encode()).hexdigest()
         receipt = send(subject, body, identity)
-        state = {"issues": current, "sentAt": now, "receipt": receipt, "capacityRecovery": recovery}
+        state = {**observation, "issues": current, "sentAt": now, "receipt": receipt}
         atomic_write(STATE / state_name, json.dumps(state))
         print(json.dumps({"emailAccepted": True, "issues": current, "receipt": receipt}))
     else:
-        atomic_write(STATE / state_name, json.dumps({**previous, "capacityRecovery": recovery}))
         print(json.dumps({"issues": current, "emailSent": False}))
 
 

@@ -181,7 +181,8 @@ class ComponentNotificationTests(unittest.TestCase):
                 health.main()
             send.assert_not_called()
             self.assertEqual(json.loads(path.read_text()), {"issues": [health.BACKUP_SPACE], "sentAt": 1000,
-                             "receipt": "old", "capacityRecovery": {"space": {"since": 1120, "last": 1120}}})
+                             "receipt": "old", "observedIssues": [health.BACKUP_SPACE],
+                             "capacityRecovery": {"space": {"since": 1120, "last": 1120}}})
 
     def test_failed_email_is_retried_without_losing_the_incident(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -195,7 +196,39 @@ class ComponentNotificationTests(unittest.TestCase):
                     patch.object(sys, "argv", ["health.py"]), redirect_stdout(io.StringIO()):
                 with self.assertRaises(OSError):
                     health.main()
-                self.assertEqual(path.read_text(), previous)
+                failed = json.loads(path.read_text())
+                self.assertEqual({key: failed[key] for key in ("issues", "sentAt", "receipt")}, json.loads(previous))
+                self.assertEqual(failed["observedIssues"], [health.BACKUP_SPACE])
                 health.main()
             self.assertEqual(send.call_args_list[0].args, send.call_args_list[1].args)
             self.assertEqual(json.loads(path.read_text())["receipt"], "accepted")
+
+    def test_capacity_reset_survives_failed_email_and_recovery_retries_immediately(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            path = state / "health.json"
+            path.write_text(json.dumps({"issues": [health.BACKUP_SPACE], "sentAt": 900,
+                "receipt": "old", "capacityRecovery": {"space": {"since": 1000, "last": 1480}}}))
+            def checking(previous, recovery, now):
+                if now == 1600:
+                    recovery.clear()
+                    return [health.BACKUP_SPACE, health.CAPACITY_UNAVAILABLE]
+                return [health.BACKUP_SPACE] if health.capacity_warning(
+                    "space", health.BACKUP_SPACE in previous, False, True, recovery, now) else []
+            with patch.object(health, "STATE", state), patch.object(health, "problems", side_effect=checking), \
+                    patch.object(health, "send", side_effect=[OSError("offline"), OSError("offline"), "accepted"]) as send, \
+                    patch.object(sys, "argv", ["health.py"]), redirect_stdout(io.StringIO()):
+                with patch.object(health.time, "time", return_value=1600), self.assertRaises(OSError):
+                    health.main()
+                self.assertEqual(json.loads(path.read_text())["capacityRecovery"], {})
+                for now in (1720, 1840, 1960, 2080, 2200):
+                    with patch.object(health.time, "time", return_value=now):
+                        health.main()
+                self.assertEqual(send.call_count, 1)
+                with patch.object(health.time, "time", return_value=2320), self.assertRaises(OSError):
+                    health.main()
+                self.assertEqual(json.loads(path.read_text())["observedIssues"], [])
+                with patch.object(health.time, "time", return_value=2440):
+                    health.main()
+                self.assertEqual(send.call_args_list[-2].args, send.call_args_list[-1].args)
+                self.assertEqual(json.loads(path.read_text())["issues"], [])
