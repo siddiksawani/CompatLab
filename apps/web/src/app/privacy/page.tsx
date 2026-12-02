@@ -28,8 +28,9 @@ export default function Privacy() {
       <p>
         The ingress uses your network address to limit abuse. Admission stores a keyed identifier
         that rotates daily, groups IPv6 addresses by /64, and is removed after seven days. Raw
-        addresses are not stored in the catalog. The default deployment disables access logs and
-        filters request details from proxy errors. There is no advertising or third-party browser
+        addresses are not stored in the catalog. The default deployment does not log successful
+        requests. Proxy error diagnostics exclude request objects (including addresses, URLs and
+        headers), user IDs and response headers. There is no advertising or third-party browser
         analytics integration.
       </p>
       <p>
@@ -83,7 +84,10 @@ export default function Privacy() {
           worker storage cap. Reproduction availability is shown separately.
         </li>
         <li>
-          Service logs are retained for 14 days; operator and security audit events for 180 days.
+          Service logs rotate within configured storage limits. Proxy diagnostics use two files,
+          each rotating at 10 MiB with at most three older compressed files. Rotated files older
+          than 14 days are removed on rotation; the active file can contain older entries. Operator
+          and security audit events are retained for 180 days.
         </li>
         <li>
           Encrypted database backups are retained for seven days. Deleted identifiers or logs can

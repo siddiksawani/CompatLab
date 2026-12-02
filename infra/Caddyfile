@@ -10,6 +10,24 @@
       }
     }
   }
+  log retained_proxy {
+    include http.log.error http.handlers.reverse_proxy
+    level WARN
+    output file /var/log/compatlab/proxy.json {
+      mode 0600
+      roll_size 10MiB
+      roll_keep 3
+      roll_keep_for 336h
+    }
+    format filter {
+      wrap json
+      fields {
+        request delete
+        user_id delete
+        upstream_request delete
+      }
+    }
+  }
   servers {
     trusted_proxies static {$CLOUDFLARE_CIDRS}
     trusted_proxies_strict
@@ -23,6 +41,23 @@
   }
 }
 {$PUBLIC_DOMAIN} {
+  log response_errors {
+    level ERROR
+    output file /var/log/compatlab/responses.json {
+      mode 0600
+      roll_size 10MiB
+      roll_keep 3
+      roll_keep_for 336h
+    }
+    format filter {
+      wrap json
+      fields {
+        request delete
+        resp_headers delete
+        user_id delete
+      }
+    }
+  }
   @ordinary not path /api/maintainer/github-webhook
   request_body @ordinary {
     max_size 16KB

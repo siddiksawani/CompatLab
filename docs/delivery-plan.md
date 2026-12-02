@@ -1,5 +1,10 @@
 # Delivery sequence
 
+Availability monitoring follow-up: external keyword checks cover the homepage and
+a retained report independently of `/healthz`. Retain redacted proxy warnings and
+5xx response diagnostics in a bounded project volume across container replacement.
+Qualify privacy, response status and persistence through the actual Caddy image.
+
 Backup-capacity follow-up: query aggregate destination capacity through the existing
 restricted receiver, warn before its disk reserve/archive cap blocks uploads, and
 retain specific storage rejection errors when stdin closes early. Preserve encrypted
