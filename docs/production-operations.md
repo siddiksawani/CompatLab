@@ -26,6 +26,28 @@ sudo docker compose --project-name compatlab-prod --env-file /opt/compatlab/curr
 
 Compose operator commands need `COMPATLAB_CONFIG_DIR=/etc/compatlab` in their environment. For repeated use, enter `sudo -i`, then `export COMPATLAB_CONFIG_DIR=/etc/compatlab`. Do not print `.env` files or credential files into tickets.
 
+Proxy warnings/errors also persist in `compatlab-prod_proxy_logs`, independently
+of container replacement. `/var/log/compatlab/proxy.json` records reverse-proxy
+warnings and request-processing errors; `responses.json` records only 5xx response
+status, timing and sizes. Request objects (including IPs, paths, queries and
+headers), user IDs, response headers and raw error fields are removed. The latter
+can contain connection addresses even after request objects are deleted. These logs cannot identify
+the affected page; correlate timestamps with external monitor incidents.
+Each file is mode `0600`, rolls at 10 MiB and keeps at most three compressed
+rotations. Rolled files older than 14 days are removed on rotation; this is not
+a strict time limit for the active file. The two streams use approximately 80 MiB
+at most before compression, apart from transient rotation overhead. Docker's
+existing bounded stderr logs remain available. Inspect the retained files with:
+
+```sh
+sudo docker compose --project-name compatlab-prod --env-file /opt/compatlab/current/release.env --file /opt/compatlab/current/infra/compose.yaml exec -T proxy tail -n 100 /var/log/compatlab/proxy.json /var/log/compatlab/responses.json
+```
+
+Do not remove the log volume during release cleanup. Deployment qualification
+induces 502 and 503 responses and a partial-response connection reset, verifies
+raw error fields and private query/header sentinels are absent,
+and replaces the proxy container while retaining the recorded diagnostics.
+
 To retry a failed deploy after fixing its cause, rerun the **Deploy production** job in Actions. If the complete workflow is rerun after publication, the publisher deliberately refuses to replace existing artifacts; rerun only the deploy job. To roll back manually, use `sudo compatlab-deploy rollback <commit-from-/var/lib/compatlab-deploy/previous>`. Only the previous successful release is eligible. A newer merge can subsequently deploy normally.
 
 A failed process or host restart can leave a deployment pause in place deliberately. Inspect logs, reconcile the intended release, verify worker health, then clear only the recorded release with `sudo compatlab-admin deployment-end <commit> --reason 'Recovery verified'`. Use `pause` and `resume` for independent operator maintenance.
@@ -150,6 +172,14 @@ other incident and recovery checks remain immediate. An email accepted by Resend
 Run `sudo python3 /opt/compatlab/current/infra/health.py test` for an alert test. The test stores its own receipt and leaves scheduled incident, recovery and reminder tracking intact. Inspect `sudo journalctl -u compatlab-health --since today` for delivery errors. The VPS cannot email during a complete VPS or outbound-network outage. Add an independent external HTTPS monitor for `https://compatlab.me/healthz` and test its alert separately.
 
 Docker restart policies, `compatlab-stack.service`, WireGuard units, VM/network autostart, the worker unit and timers restore services after restart. Test the VM and project services without rebooting the shared hosts. Shared-host reboots require an agreed maintenance window. Log rotation applies only to project containers; no global journald settings are changed.
+
+External UptimeRobot checks cover `/healthz`, the homepage and the retained Zod
+report at `/reports/7c58aabb-1680-4cb2-bfcd-ce49187602ba`. The homepage and report
+use GET keyword checks every five minutes and notify the existing operator email
+when `Search npm packages` or `Loading outcomes by runtime and consumer mode`,
+respectively, is missing. Update these keywords when changing the page copy.
+These checks detect missing rendered content even if `/healthz` stays healthy;
+they do not execute JavaScript or exclude outages shorter than the check interval.
 
 The worker restores retained snapshot mounts before reporting its ready inventory. Restart verification must include an actual scan using a retained snapshot, not only a heartbeat: its original generation and lock/tree digests must remain unchanged and runtime jobs must complete. Missing or unsafe backing files are not repaired by reinstalling under the old identity. If recovery fails, keep admission paused, inspect `journalctl -u compatlab-worker`, and preserve the affected snapshot files for diagnosis.
 

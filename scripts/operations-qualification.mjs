@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -156,8 +157,7 @@ try {
   );
   const webPort = await port(`${prefix}-web`, "3000/tcp");
   await ready(`http://127.0.0.1:${webPort}/healthz`);
-  await container(
-    `${prefix}-proxy`,
+  const proxyArguments = [
     "--network",
     prefix,
     "--publish",
@@ -170,6 +170,8 @@ try {
     "PUBLIC_WWW_DOMAIN=http://:8081",
     "--mount",
     `type=bind,src=${resolve("infra/Caddyfile")},dst=/etc/caddy/Caddyfile,readonly`,
+    "--mount",
+    `type=volume,src=${prefix}-logs,dst=/var/log/compatlab`,
     "--tmpfs",
     "/data",
     "--tmpfs",
@@ -180,7 +182,8 @@ try {
     "--memory",
     "256m",
     images.COMPATLAB_PROXY_IMAGE,
-  );
+  ];
+  await container(`${prefix}-proxy`, ...proxyArguments);
   const origin = `http://127.0.0.1:${await port(`${prefix}-proxy`, "8080/tcp")}`;
   const health = await ready(`${origin}/healthz`);
   assert.doesNotMatch(health.headers.get("cache-control") ?? "", /no-transform/);
@@ -326,6 +329,91 @@ try {
     !(proxyLogs.stdout + proxyLogs.stderr).includes(marker),
     "Proxy errors retained private request data.",
   );
+  await container(
+    `${prefix}-stream`,
+    "--network",
+    prefix,
+    "--network-alias",
+    "web",
+    ...hardened,
+    "--memory",
+    "128m",
+    images.COMPATLAB_WEB_IMAGE,
+    "node",
+    "-e",
+    `require('node:http').createServer((req, res) => {
+      if (req.url === '/healthz') return res.end('ready');
+      res.writeHead(503, { 'content-type': 'application/octet-stream', 'set-cookie': '${marker}' });
+      const timer = setInterval(() => res.write(Buffer.alloc(65536, 'x')), 5);
+      res.on('close', () => clearInterval(timer));
+    }).listen(3000, '0.0.0.0');`,
+  );
+  await ready(`${origin}/healthz`);
+  await new Promise((resolve, reject) => {
+    const socket = createConnection(Number(new URL(origin).port), "127.0.0.1");
+    socket.setTimeout(5000, () => socket.destroy(new Error("Streaming fixture did not respond.")));
+    socket.once("error", reject);
+    socket.once("connect", () =>
+      socket.write(
+        `GET /stream?secret=${marker} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer ${marker}\r\nCookie: session=${marker}\r\n\r\n`,
+      ),
+    );
+    socket.once("data", () => {
+      socket.resetAndDestroy();
+      resolve();
+    });
+  });
+  for (let attempt = 0; ; attempt++) {
+    const content = (
+      await docker("exec", `${prefix}-proxy`, "cat", "/var/log/compatlab/proxy.json")
+    ).stdout;
+    if (content.includes("aborting with incomplete response")) break;
+    assert.ok(attempt < 50, "The connection reset did not exercise the proxy warning.");
+    await sleep(100);
+  }
+  await docker("rm", "--force", `${prefix}-stream`);
+  const retainedLogs = {};
+  for (const filename of ["proxy.json", "responses.json"]) {
+    const path = `/var/log/compatlab/${filename}`;
+    const content = (await docker("exec", `${prefix}-proxy`, "cat", path)).stdout;
+    assert.ok(content.length > 0, "Proxy diagnostics were not retained.");
+    assert.ok(!content.includes(marker), "Retained diagnostics contain private request data.");
+    const entries = content
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    assert.ok(entries.some((entry) => entry.status === 502));
+    for (const entry of entries) {
+      assert.equal(entry.request, undefined);
+      assert.equal(entry.resp_headers, undefined);
+      assert.equal(entry.user_id, undefined);
+      assert.equal(entry.upstream_request, undefined);
+      assert.equal(entry.error, undefined);
+    }
+    if (filename === "responses.json") {
+      assert.ok(entries.some((entry) => entry.status === 503));
+      assert.ok(entries.every((entry) => entry.status >= 500));
+    }
+    assert.equal(
+      (await docker("exec", `${prefix}-proxy`, "stat", "-c", "%a", path)).stdout.trim(),
+      "600",
+    );
+    retainedLogs[filename] = content;
+  }
+  await docker("rm", "--force", `${prefix}-proxy`);
+  await docker("start", `${prefix}-web`);
+  await ready(`http://127.0.0.1:${await port(`${prefix}-web`, "3000/tcp")}/healthz`);
+  await container(`${prefix}-proxy`, ...proxyArguments);
+  await ready(`http://127.0.0.1:${await port(`${prefix}-proxy`, "8080/tcp")}/healthz`);
+  for (const [filename, content] of Object.entries(retainedLogs)) {
+    const afterReplacement = (
+      await docker("exec", `${prefix}-proxy`, "cat", `/var/log/compatlab/${filename}`)
+    ).stdout;
+    assert.ok(
+      afterReplacement.startsWith(content),
+      "Container replacement lost proxy diagnostics.",
+    );
+  }
   await mkdir("test-results", { recursive: true });
   const evidence = {
     qualified: true,
@@ -349,6 +437,8 @@ try {
       "private binding",
       "maintenance permissions",
       "proxy error redaction",
+      "bounded private diagnostics survive proxy replacement",
+      "partial-response connection reset omits raw errors and private headers",
     ],
     images,
   };
@@ -359,6 +449,7 @@ try {
   for (const name of containers.reverse())
     await docker("rm", "--force", "--volumes", name).catch(() => {});
   await docker("network", "rm", prefix).catch(() => {});
+  await docker("volume", "rm", `${prefix}-logs`).catch(() => {});
   await execute("sudo", ["ip", "link", "delete", link]).catch(() => {});
   await rm(directory, { recursive: true, force: true });
 }

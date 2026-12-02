@@ -1,5 +1,10 @@
 # Delivery sequence
 
+Availability monitoring follow-up: external keyword checks cover the homepage and
+a retained report independently of `/healthz`. Retain redacted proxy warnings and
+5xx response diagnostics in a bounded project volume across container replacement.
+Qualify privacy, response status and persistence through the actual Caddy image.
+
 Operational alert recovery: name affected components in warning/recovery mail,
 show remaining incidents after partial recovery, and require sustained backup
 capacity recovery with separate thresholds. Preserve legacy incident state, daily
