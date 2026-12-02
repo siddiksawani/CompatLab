@@ -164,9 +164,14 @@ def notification(previous, current, test=False):
     elif added or not resolved:
         subject = f"CompatLab: {components(added or current)} warning"
     else:
-        subject = f"CompatLab: {components(resolved)} recovered"
-        if current:
-            subject += "; other issues remain"
+        active_components = {components([issue]) for issue in current}
+        recovered = sorted({components([issue]) for issue in resolved} - active_components)
+        if recovered:
+            subject = f"CompatLab: {', '.join(recovered)} recovered"
+            if current:
+                subject += "; other issues remain"
+        else:
+            subject = f"CompatLab: {components(current)} warning updated"
     sections = []
     if current:
         sections.append("Active issues:\n" + "\n".join("- " + issue for issue in current))

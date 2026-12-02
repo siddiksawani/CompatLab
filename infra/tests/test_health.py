@@ -167,6 +167,13 @@ class ComponentNotificationTests(unittest.TestCase):
             self.assertEqual(problems.call_args.args[0], [health.BACKUP_SPACE])
             self.assertEqual(json.loads(path.read_text())["receipt"], "old")
 
+    def test_partial_component_recovery_does_not_call_the_component_recovered(self):
+        subject, body = health.notification(
+            [health.BACKUP_SPACE, health.CAPACITY_UNAVAILABLE], [health.BACKUP_SPACE])
+        self.assertEqual(subject, "CompatLab: backup storage warning updated")
+        self.assertIn("Active issues:\n- " + health.BACKUP_SPACE, body)
+        self.assertIn("Resolved issues:\n- " + health.CAPACITY_UNAVAILABLE, body)
+
     def test_recovery_progress_persists_without_advancing_last_email_time(self):
         with tempfile.TemporaryDirectory() as temporary:
             state = Path(temporary)
