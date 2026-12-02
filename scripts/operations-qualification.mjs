@@ -357,7 +357,7 @@ try {
   }
   await docker("rm", "--force", `${prefix}-proxy`);
   await docker("start", `${prefix}-web`);
-  await ready(`http://127.0.0.1:${webPort}/healthz`);
+  await ready(`http://127.0.0.1:${await port(`${prefix}-web`, "3000/tcp")}/healthz`);
   await container(`${prefix}-proxy`, ...proxyArguments);
   await ready(`http://127.0.0.1:${await port(`${prefix}-proxy`, "8080/tcp")}/healthz`);
   for (const [filename, content] of Object.entries(retainedLogs)) {
