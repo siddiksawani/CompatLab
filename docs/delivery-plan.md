@@ -5,6 +5,11 @@ a retained report independently of `/healthz`. Retain redacted proxy warnings an
 5xx response diagnostics in a bounded project volume across container replacement.
 Qualify privacy, response status and persistence through the actual Caddy image.
 
+Operational alert recovery: name affected components in warning/recovery mail,
+show remaining incidents after partial recovery, and require sustained backup
+capacity recovery with separate thresholds. Preserve legacy incident state, daily
+reminders, failed-delivery retries and manual-test isolation.
+
 Backup-capacity follow-up: query aggregate destination capacity through the existing
 restricted receiver, warn before its disk reserve/archive cap blocks uploads, and
 retain specific storage rejection errors when stdin closes early. Preserve encrypted
