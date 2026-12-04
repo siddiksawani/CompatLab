@@ -1,10 +1,32 @@
 # CompatLab
 
-CompatLab tests published npm artifacts across pinned JavaScript runtimes. Reports distinguish observed loading behavior, coverage, and environment limits from broader claims of compatibility.
+Check whether the exact npm package version in your lockfile has been observed loading on Node.js, Bun or Deno. [Search packages on compatlab.me](https://compatlab.me/) and open a report to see the tested runtime versions, import paths and results. You can read and share reports without signing in.
 
-Production domain: [compatlab.me](https://compatlab.me). Read the [methodology](https://compatlab.me/methodology) before interpreting a passing report.
+## Try a report
 
-Agents can read existing evidence through the [anonymous API](https://compatlab.me/api) or connect a remote MCP client to `https://compatlab.me/mcp` using Streamable HTTP. The read-only `check_package` and `get_report` tools return exact versions, runtime pins, coverage and report links; they never submit scans. See [MCP setup and validation](docs/mcp.md). Missing evidence is not a compatibility verdict.
+Suppose you plan to move an Express app to Bun. In the [`express@5.3.0` report](https://compatlab.me/reports/9a5615c8-ec6c-4b1f-8817-d5febb04890c), all eight root loading checks passed on October 12, 2026, on Linux amd64 with glibc.
+
+| Runtime in this report | Root `import` | Root `require` |
+| --- | --- | --- |
+| Node.js 24.21.0 | Passed | Passed |
+| Node.js 26.10.0 | Passed | Passed |
+| Bun 1.4.2 | Passed | Passed |
+| Deno 2.9.7 | Passed | Passed |
+
+Use the row for your runtime as a starting point. The checks loaded the package root. For an Express migration, the next step is to run your own route and middleware tests on the runtime version you intend to deploy. See the [methodology](https://compatlab.me/methodology) for coverage, install settings and other limits.
+
+## Look up evidence from an agent
+
+Connect a remote MCP client to `https://compatlab.me/mcp` using Streamable HTTP. Try `check_package` with `{"name":"express","version":"5.3.0"}`, then open the returned report or pass its ID to `get_report`. Both tools read existing observations. See the [client setup guide](https://compatlab.me/articles/mcp-npm-compatibility-ai-agents), the [MCP contract](docs/mcp.md) or the [public HTTP API](https://compatlab.me/api).
+
+## Studies and feedback
+
+- [Loading study of 100 npm versions](https://compatlab.me/articles/npm-loading-study-2026-11) covers root and selected subpath loading.
+- [Behavior study of 24 selected npm versions](https://compatlab.me/articles/npm-behavior-study-2026-11) adds named API checks and selected upstream suites. Both studies link to their raw data and reproduction instructions.
+
+Using a package while moving to Bun or Deno? Share the exact version, import path and what happened in the [volunteer task](https://github.com/siddiksawani/CompatLab/issues/58). If the reports help with your migration, a GitHub star helps other developers find the project.
+
+## How it works
 
 The local engine resolves and prepares public npm artifacts with scripts disabled, seals their dependency tree, and probes them across pinned Node, Bun, and Deno runtimes. The CLI supports bounded checks and explicit snapshot reuse or lock-based rebuilds. The worker includes host ownership, capacity reservations, recovery and hostile-code qualification. The PostgreSQL catalog and private control service provide transactional admission, durable leases, authenticated result ingestion and snapshot-local dispatch. The anonymous website supports discovery, explicit scan requests, durable progress, report matrices, evidence and reproduction downloads. SSH operator controls, deployment packaging, encrypted off-host backups, retention and release-qualification gates are included; public admission defaults to disabled. See the [operations runbook](docs/operations.md) and [qualification record](docs/qualification.md). See [website setup](docs/website.md), [reports](docs/reports.md), [orchestration](docs/orchestration.md), [catalog and admission](docs/catalog.md), [worker lifecycle](docs/worker-lifecycle.md), [local execution](docs/probe-execution.md), [preparation](docs/preparation.md), and [runtime profiles](docs/runtime-profiles.md) for limits and prerequisites.
 
