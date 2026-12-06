@@ -30,7 +30,7 @@ jobs:
       - name: Run the pinned published package in separate runtime sandboxes
         run: |
           mkdir -p test-results/pascal
-          state="$RUNNER_TEMP/compatlab-pascal-state"
+          state=/var/lib/compatlab-pascal-state
           code=0
           sudo "$(command -v node)" apps/cli/dist/bin.js check '@pascal-app/ifc-converter@1.1.6' --state-dir "$state" --json > test-results/pascal/report.json || code=$?
           test "$code" -le 1
@@ -45,7 +45,7 @@ jobs:
             printf '## Published @pascal-app/ifc-converter@1.1.6\n\n'
             printf 'ESM loading observations from a shared npm lock on Linux amd64. Runtime networking and lifecycle scripts were disabled.\n\n'
             printf '| Runtime profile | Entry | Outcome |\n| --- | --- | --- |\n'
-            jq -r '.groups[] | select(.mode == "esm") | . as $group | .observations[] | "| \($group.profileId) | `\(.specifier)` | \(.outcome) |"' "$report"
+            jq -r '.groups[] | select(.mode == "esm") | . as $group | .observations[] | "| \($group.profileId) | `\($group.entries[.index])` | \(.outcome) |"' "$report"
             printf '\nLock SHA-256: `%s`\n' "$lock"
           } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
