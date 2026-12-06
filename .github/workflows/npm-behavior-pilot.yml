@@ -1,32 +1,57 @@
-name: npm behavior study pilot
+name: Pascal IFC converter published loading baseline
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/npm-behavior-study-pilot]
-    paths:
-      - .github/workflows/npm-behavior-pilot.yml
-      - docs/studies/npm-behavior-2026-11/pilot/**
-      - docs/studies/npm-behavior-2026-11/cohort.json
-      - scripts/install-ci-runsc.sh
 
 permissions:
   contents: read
 
 jobs:
-  pilot:
+  published-baseline:
     if: github.repository == 'siddiksawani/CompatLab' && github.actor == 'siddiksawani'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          run_install: false
+      - run: pnpm install --frozen-lockfile && pnpm build
       - run: bash scripts/install-ci-runsc.sh
-      - run: python3 docs/studies/npm-behavior-2026-11/pilot/run.py
+      - name: Enable bridge filtering for the isolated preparation sandbox
+        run: |
+          sudo modprobe br_netfilter
+          sudo sysctl -w net.bridge.bridge-nf-call-iptables=1 net.bridge.bridge-nf-call-ip6tables=1
+      - name: Run the pinned published package in separate runtime sandboxes
+        run: |
+          mkdir -p test-results/pascal
+          state="$RUNNER_TEMP/compatlab-pascal-state"
+          code=0
+          sudo "$(command -v node)" apps/cli/dist/bin.js check '@pascal-app/ifc-converter@1.1.6' --state-dir "$state" --json > test-results/pascal/report.json || code=$?
+          test "$code" -le 1
+          report=test-results/pascal/report.json
+          jq -e '.artifact.name == "@pascal-app/ifc-converter" and .artifact.version == "1.1.6" and .artifact.integrity == "sha512-C9ceUmlgE8Z7nExNBjrGSfCPt25NwS/xqkJvgSLqUG/kkSU7ACijVyl9LGzJ3RZQ70Dd9XuDb5NG2E2CH8tyTQ==" and (.deadlineReached | not) and (.cancelled | not)' "$report"
+          lock=$(jq -er '.snapshot.lockDigest | select(test("^[a-f0-9]{64}$"))' "$report")
+          sudo install -m 644 "$state/locks/$lock.json" test-results/pascal/package-lock.json
+          actual=$(sha256sum test-results/pascal/package-lock.json | cut -d ' ' -f 1)
+          test "$actual" = "$lock"
+          jq -e '[.groups[] | select(.mode == "esm")] | length == 8 and all(.[]; .coverage.complete and (.observations | length == 1))' "$report"
+          {
+            printf '## Published @pascal-app/ifc-converter@1.1.6\n\n'
+            printf 'ESM loading observations from a shared npm lock on Linux amd64. Runtime networking and lifecycle scripts were disabled.\n\n'
+            printf '| Runtime profile | Entry | Outcome |\n| --- | --- | --- |\n'
+            jq -r '.groups[] | select(.mode == "esm") | . as $group | .observations[] | "| \($group.profileId) | `\(.specifier)` | \(.outcome) |"' "$report"
+            printf '\nLock SHA-256: `%s`\n' "$lock"
+          } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: npm-behavior-pilot
-          path: test-results/npm-behavior-pilot.json
+          name: pascal-ifc-published-1.1.6
+          path: test-results/pascal/
+          retention-days: 30
           if-no-files-found: warn
