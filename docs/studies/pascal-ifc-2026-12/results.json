@@ -1,0 +1,153 @@
+{
+  "createdAt": "2026-12-06T16:42:12.026Z",
+  "sourceRun": "https://github.com/siddiksawani/CompatLab/actions/runs/47674465772",
+  "artifact": {
+    "name": "@pascal-app/ifc-converter",
+    "version": "1.1.6",
+    "integrity": "sha512-C9ceUmlgE8Z7nExNBjrGSfCPt25NwS/xqkJvgSLqUG/kkSU7ACijVyl9LGzJ3RZQ70Dd9XuDb5NG2E2CH8tyTQ==",
+    "tarballUrl": "https://registry.npmjs.org/@pascal-app/ifc-converter/-/ifc-converter-1.1.6.tgz",
+    "publishedAt": "2026-11-17T19:00:41.267Z",
+    "gitHead": "b5519cca2808170e0c3d27eaf726acad6181cf29"
+  },
+  "snapshot": {
+    "lockDigest": "648dfe6d746167865b6beb5b43d42a5662954c58dc9fcf083cd6665b16646ada",
+    "treeDigest": "f28647f5164be14fd2ca2f94c952d6168eada5eee4dbb6cab631037f5a33eb1d",
+    "profileRevision": "npm_11_19_0_linux_amd64_v2",
+    "installerImage": "node:24.21.0-bookworm-slim@sha256:5cbc7caba8c2c0f0bca675d1b61b9f2857e1cf1853c6164ee9dd409501a936e7"
+  },
+  "harnessRevision": "load_v2",
+  "policyRevision": "runtime_limits_v2",
+  "images": [
+    {
+      "profileId": "node_24_21_0",
+      "kind": "node",
+      "version": "24.21.0",
+      "imageId": "sha256:e8896e0ce9a3fcab1a81fd0566d6d62322e4195b4923eda69f140ba53c3bf51a",
+      "builtAt": "2026-12-06T16:41:20.237Z",
+      "sourceImage": "node:24.21.0-bookworm-slim@sha256:5cbc7caba8c2c0f0bca675d1b61b9f2857e1cf1853c6164ee9dd409501a936e7",
+      "baseImage": "gcr.io/distroless/cc-debian13:nonroot@sha256:20afe6a70f2565277b704cc17289cb557f353a3619f6350f52a2317106598df4",
+      "supportImage": "node:26.10.0-bookworm-slim@sha256:0a992e1420e2d70611578f1844a6f10a9d11fe6bb535aabf72efe3007f13d79b",
+      "platform": "linux_amd64_glibc",
+      "recipeRevision": "runtime_image_v1"
+    },
+    {
+      "profileId": "node_26_10_0",
+      "kind": "node",
+      "version": "26.10.0",
+      "imageId": "sha256:a703e9b9ed4e60a412ddfdade51055d29e438aae4f27caa204854580c6c7ea72",
+      "builtAt": "2026-12-06T16:41:21.517Z",
+      "sourceImage": "node:26.10.0-bookworm-slim@sha256:0a992e1420e2d70611578f1844a6f10a9d11fe6bb535aabf72efe3007f13d79b",
+      "baseImage": "gcr.io/distroless/cc-debian13:nonroot@sha256:20afe6a70f2565277b704cc17289cb557f353a3619f6350f52a2317106598df4",
+      "supportImage": "node:26.10.0-bookworm-slim@sha256:0a992e1420e2d70611578f1844a6f10a9d11fe6bb535aabf72efe3007f13d79b",
+      "platform": "linux_amd64_glibc",
+      "recipeRevision": "runtime_image_v1"
+    },
+    {
+      "profileId": "bun_1_4_2",
+      "kind": "bun",
+      "version": "1.4.2",
+      "imageId": "sha256:86be32d9e11b49c302e7b598279a91418b9ed3fa2400aac515f423dde1af6f63",
+      "builtAt": "2026-12-06T16:41:25.654Z",
+      "sourceImage": "oven/bun:1.4.2-debian@sha256:53710ce0f14eef8312521c586a7ae1d9aeab4011840f09f1966073b68fc2e2ab",
+      "baseImage": "gcr.io/distroless/cc-debian13:nonroot@sha256:20afe6a70f2565277b704cc17289cb557f353a3619f6350f52a2317106598df4",
+      "supportImage": "node:26.10.0-bookworm-slim@sha256:0a992e1420e2d70611578f1844a6f10a9d11fe6bb535aabf72efe3007f13d79b",
+      "platform": "linux_amd64_glibc",
+      "recipeRevision": "runtime_image_v1"
+    },
+    {
+      "profileId": "deno_2_9_7",
+      "kind": "deno",
+      "version": "2.9.7",
+      "imageId": "sha256:22e05aa62098ff870407770dd5a7fcc3de5541b2e28225b241364e19b081e910",
+      "builtAt": "2026-12-06T16:41:28.862Z",
+      "sourceImage": "denoland/deno:debian-2.9.7@sha256:869d374bdaddda4fde029c492d7219199b0e821c2c53cca5357b3a6f5b9336fc",
+      "baseImage": "gcr.io/distroless/cc-debian13:nonroot@sha256:20afe6a70f2565277b704cc17289cb557f353a3619f6350f52a2317106598df4",
+      "supportImage": "node:26.10.0-bookworm-slim@sha256:0a992e1420e2d70611578f1844a6f10a9d11fe6bb535aabf72efe3007f13d79b",
+      "platform": "linux_amd64_glibc",
+      "recipeRevision": "runtime_image_v1"
+    }
+  ],
+  "mode": "esm",
+  "observations": [
+    {
+      "profileId": "node_24_21_0",
+      "specifier": "@pascal-app/ifc-converter",
+      "outcome": "fail",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/index.js",
+      "error": {
+        "name": "Error",
+        "message": "Cannot find module '/workspace/node_modules/@pascal-app/ifc-converter/dist/beam-geometry' imported from /workspace/node_modules/@pascal-app/ifc-converter/dist/index.js",
+        "code": "ERR_MODULE_NOT_FOUND"
+      }
+    },
+    {
+      "profileId": "node_24_21_0",
+      "specifier": "@pascal-app/ifc-converter/export",
+      "outcome": "fail",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/export/index.js",
+      "error": {
+        "name": "Error",
+        "message": "Cannot find module '/workspace/node_modules/@pascal-app/ifc-converter/dist/export/guid' imported from /workspace/node_modules/@pascal-app/ifc-converter/dist/export/index.js",
+        "code": "ERR_MODULE_NOT_FOUND"
+      }
+    },
+    {
+      "profileId": "node_26_10_0",
+      "specifier": "@pascal-app/ifc-converter",
+      "outcome": "fail",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/index.js",
+      "error": {
+        "name": "Error",
+        "message": "Cannot find module '/workspace/node_modules/@pascal-app/ifc-converter/dist/beam-geometry' imported from /workspace/node_modules/@pascal-app/ifc-converter/dist/index.js",
+        "code": "ERR_MODULE_NOT_FOUND"
+      }
+    },
+    {
+      "profileId": "node_26_10_0",
+      "specifier": "@pascal-app/ifc-converter/export",
+      "outcome": "fail",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/export/index.js",
+      "error": {
+        "name": "Error",
+        "message": "Cannot find module '/workspace/node_modules/@pascal-app/ifc-converter/dist/export/guid' imported from /workspace/node_modules/@pascal-app/ifc-converter/dist/export/index.js",
+        "code": "ERR_MODULE_NOT_FOUND"
+      }
+    },
+    {
+      "profileId": "bun_1_4_2",
+      "specifier": "@pascal-app/ifc-converter",
+      "outcome": "pass",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/index.js",
+      "error": null
+    },
+    {
+      "profileId": "bun_1_4_2",
+      "specifier": "@pascal-app/ifc-converter/export",
+      "outcome": "pass",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/export/index.js",
+      "error": null
+    },
+    {
+      "profileId": "deno_2_9_7",
+      "specifier": "@pascal-app/ifc-converter",
+      "outcome": "fail",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/index.js",
+      "error": {
+        "name": "TypeError",
+        "message": "[ERR_MODULE_NOT_FOUND] Cannot find module 'file:///workspace/node_modules/@pascal-app/ifc-converter/dist/beam-geometry' imported from 'file:///workspace/node_modules/@pascal-app/ifc-converter/dist/index.js'\nDid you mean to import with the \".js\" extension?",
+        "code": "ERR_MODULE_NOT_FOUND"
+      }
+    },
+    {
+      "profileId": "deno_2_9_7",
+      "specifier": "@pascal-app/ifc-converter/export",
+      "outcome": "fail",
+      "resolvedTo": "file:///workspace/node_modules/@pascal-app/ifc-converter/dist/export/index.js",
+      "error": {
+        "name": "TypeError",
+        "message": "[ERR_MODULE_NOT_FOUND] Cannot find module 'file:///workspace/node_modules/@pascal-app/ifc-converter/dist/export/guid' imported from 'file:///workspace/node_modules/@pascal-app/ifc-converter/dist/export/index.js'\nDid you mean to import with the \".js\" extension?",
+        "code": "ERR_MODULE_NOT_FOUND"
+      }
+    }
+  ]
+}
