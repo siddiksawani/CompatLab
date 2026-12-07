@@ -1,0 +1,423 @@
+{
+  "checkedAt": "2026-12-07T05:29:30.558265+00:00",
+  "sourceCommit": "6bf39509d26aea3244a7ca92bc81fdae656490ed",
+  "sourceRun": "https://github.com/siddiksawani/CompatLab/actions/runs/47756621607",
+  "platform": "Linux amd64",
+  "runtimeNetwork": "none",
+  "installFlags": [
+    "--ignore-scripts",
+    "--no-audit",
+    "--no-fund",
+    "--registry=https://registry.npmjs.org/"
+  ],
+  "gVisor": "runsc version release-20260928.0\nspec: 1.2.1",
+  "profiles": {
+    "Node.js 24.22.3": {
+      "image": "node:24.22.3-bookworm-slim@sha256:e0e989b967dacc279681ed81774b2ce9eeebbb0efb8e0c427573235bebf1eda1",
+      "version": "v24.22.3",
+      "command": [
+        "node"
+      ]
+    },
+    "Node.js 26.14.0": {
+      "image": "node:26.14.0-bookworm-slim@sha256:6e51a111eda76beb77c2d4ff863d21727f0a4e11239afd06280c4a00b0b68c3a",
+      "version": "v26.14.0",
+      "command": [
+        "node"
+      ]
+    },
+    "Bun 1.4.5": {
+      "image": "oven/bun:1.4.5-debian@sha256:d34c9b2b8b938f7f95fdf4972a0675f9f7039f3233494e8cc5e749598e296648",
+      "version": "1.4.5",
+      "command": [
+        "bun",
+        "run",
+        "--no-install"
+      ]
+    },
+    "Deno 2.9.7": {
+      "image": "denoland/deno:debian-2.9.7@sha256:869d374bdaddda4fde029c492d7219199b0e821c2c53cca5357b3a6f5b9336fc",
+      "version": "deno 2.9.7 (stable, release, x86_64-unknown-linux-gnu)",
+      "command": [
+        "deno",
+        "run",
+        "-A",
+        "--no-config",
+        "--no-lock",
+        "--node-modules-dir=manual",
+        "--cached-only"
+      ]
+    }
+  },
+  "cases": {
+    "legacy": {
+      "dependencies": {
+        "@mux/ai": "0.26.0"
+      },
+      "lockSha256": "8b0d4671940e321055d31c43bc4ecbe5715e39cf30f72e737e4281787b1d4567",
+      "lockedPaths": 23,
+      "installedPaths": 23
+    },
+    "base": {
+      "dependencies": {
+        "@mux/ai": "0.74.0"
+      },
+      "lockSha256": "05d7fc7254efd8d9022f8152aa45461d927d48592a16598ebbb57b68e0e14f9e",
+      "lockedPaths": 61,
+      "installedPaths": 37
+    },
+    "peer": {
+      "dependencies": {
+        "@mux/ai": "0.74.0",
+        "workflow": "5.2.0"
+      },
+      "lockSha256": "f8c4177f22023404e5d95814575379e518ad4d925333869cda28ff4ef4f1940d",
+      "lockedPaths": 499,
+      "installedPaths": 421
+    }
+  },
+  "observations": [
+    {
+      "case": "legacy",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "legacy",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "legacy",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "legacy",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "legacy",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "base",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Cannot find package 'workflow' imported from /case/node_modules/@mux/ai/dist/index.js"
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Cannot find package 'workflow' imported from /case/node_modules/@mux/ai/dist/workflows/index.js"
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "base",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Cannot find package 'workflow' imported from /case/node_modules/@mux/ai/dist/index.js"
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Cannot find package 'workflow' imported from /case/node_modules/@mux/ai/dist/workflows/index.js"
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "base",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Cannot find package 'workflow' imported from /case/node_modules/@mux/ai/dist/index.js"
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Cannot find package 'workflow' imported from /case/node_modules/@mux/ai/dist/workflows/index.js"
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "base",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Could not find package 'workflow' from referrer 'file:///case/node_modules/@mux/ai/dist/index.js'."
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "import_error",
+      "error": {
+        "code": "ERR_MODULE_NOT_FOUND",
+        "message": "Could not find package 'workflow' from referrer 'file:///case/node_modules/@mux/ai/dist/workflows/index.js'."
+      }
+    },
+    {
+      "case": "base",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "peer",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Node.js 24.22.3",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "peer",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Node.js 26.14.0",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "peer",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Bun 1.4.5",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    },
+    {
+      "case": "peer",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai/workflows",
+      "outcome": "loaded",
+      "exportTypes": {
+        "generateChapters": "function",
+        "generateEmbeddings": "function",
+        "getSummaryAndTags": "function"
+      }
+    },
+    {
+      "case": "peer",
+      "runtime": "Deno 2.9.7",
+      "specifier": "@mux/ai/primitives",
+      "outcome": "loaded",
+      "exportTypes": {}
+    }
+  ],
+  "npm": "11.19.1",
+  "basePathsChangedOrRemoved": []
+}
