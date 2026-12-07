@@ -61,9 +61,10 @@ def sandbox(image, command, workspace=None, output=None, *, prepare=False, deadl
     if output is not None:
         args += ["--mount", f"type=bind,src={output},dst=/observation.json", "-e", "DENO_DIR=/tmp/deno",
                  "-e", "DENO_NO_UPDATE_CHECK=1", "-e", "MUX_TOKEN_ID=x", "-e", "MUX_TOKEN_SECRET=x"]
+    wrapper = 'ulimit -f 16384; exec "$@"' if output is not None else 'exec "$@"'
     try:
         result = subprocess.run(
-            args + ["--entrypoint=/bin/sh", image, "-ec", 'ulimit -f 16384; exec "$@"', "sh", *command],
+            args + ["--entrypoint=/bin/sh", image, "-ec", wrapper, "sh", *command],
             capture_output=True, text=True, timeout=deadline,
         )
     except subprocess.TimeoutExpired:
@@ -107,10 +108,11 @@ def prepare_case(root, case, dependencies):
     case_out.mkdir()
     shutil.copyfile(manifest, case_out / manifest.name)
     shutil.copyfile(lock, case_out / lock.name)
+    missing = {path for path in packages if path and not (workspace / path / "package.json").is_file()}
+    assert all(packages[path].get("optional", False) for path in missing), missing
     return {
         "dependencies": dependencies, "lockSha256": hashlib.sha256(lock_bytes).hexdigest(),
-        "lockedPaths": len(packages) - 1,
-        "installedPaths": sum((workspace / path / "package.json").is_file() for path in packages if path),
+        "lockedPaths": len(packages) - 1, "installedPaths": len(packages) - 1 - len(missing),
     }
 
 
