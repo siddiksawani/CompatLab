@@ -52,7 +52,7 @@ def sandbox(image, command, workspace=None, output=None, *, prepare=False, deadl
         "--platform=linux/amd64", "--network", "bridge" if prepare else "none",
         "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges:true",
         "--user", f"{os.getuid()}:{os.getgid()}", "--pids-limit=128", "--cpus=2", "--memory=2g",
-        "--log-driver=local", "--log-opt=max-size=1m", "--log-opt=max-file=1",
+        "--log-driver=local", "--log-opt=max-size=1m", "--log-opt=max-file=2",
         "--tmpfs=/tmp:rw,noexec,nosuid,nodev,mode=1777,size=512m", "-e", "HOME=/tmp",
     ]
     if workspace is not None:
