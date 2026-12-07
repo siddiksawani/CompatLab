@@ -55,9 +55,10 @@ def sandbox(image, command, workspace=None, output=None, *, prepare=False, deadl
         "--log-driver=local", "--log-opt=max-size=1m", "--log-opt=max-file=2",
         "--tmpfs=/tmp:rw,noexec,nosuid,nodev,mode=1777,size=512m", "-e", "HOME=/tmp",
     ]
+    args += ["--workdir=/case" if workspace is not None else "--workdir=/"]
     if workspace is not None:
         mount = f"type=bind,src={workspace},dst=/case"
-        args += ["--mount", mount if prepare else mount + ",readonly", "--workdir=/case"]
+        args += ["--mount", mount if prepare else mount + ",readonly"]
     if output is not None:
         args += ["--mount", f"type=bind,src={output},dst=/observation.json", "-e", "DENO_DIR=/tmp/deno",
                  "-e", "DENO_NO_UPDATE_CHECK=1", "-e", "MUX_TOKEN_ID=x", "-e", "MUX_TOKEN_SECRET=x"]
