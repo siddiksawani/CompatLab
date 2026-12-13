@@ -30,6 +30,7 @@ export function pageMetadata(
 
 export const editorialPages = [
   "/",
+  "/scan",
   "/methodology",
   "/api",
   "/npm/compatibility",

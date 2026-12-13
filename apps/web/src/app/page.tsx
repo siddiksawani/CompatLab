@@ -73,6 +73,11 @@ export default async function Home({
             version to compare its import and require results.
           </p>
           <Search initialQuery={query} initialPackages={packages} initialError={error} />
+          <p>
+            <a className="button" href="/scan">
+              Check a package.json or lockfile
+            </a>
+          </p>
           <div className="hero-links">
             <a className="text-link" href={novemberStudyArticle.path}>
               {novemberStudyArticle.title}

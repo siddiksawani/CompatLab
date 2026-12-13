@@ -26,6 +26,11 @@ export default function Privacy() {
       </p>
       <h2 id="requests">Request handling</h2>
       <p>
+        The <a href="/scan">project checker</a> downloads public report summaries. The selected file
+        is read in your tab. No file contents or dependency names are sent for matching. Opening a
+        report or version link makes a normal page request.
+      </p>
+      <p>
         The ingress uses your network address to limit abuse. Admission stores a keyed identifier
         that rotates daily, groups IPv6 addresses by /64, and is removed after seven days. Raw
         addresses are not stored in the catalog. The default deployment does not log successful
