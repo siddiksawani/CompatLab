@@ -292,3 +292,36 @@ Its [exact-version import](qualification/coverage-expansion-2026-10.json) is an
 operator-reviewed expansion, not a change to admission limits or an automatic
 release monitor. Check coverage status for execution progress; inclusion in the
 file does not mean that a report has completed or Google has indexed it.
+
+## Opt-in recovery on the worker's libvirt host
+
+On a host where the local worker image is `/var/lib/libvirt/images/compatlab-worker-01.qcow2`,
+an existing libvirt operator with a persistent user manager can install the following timer.
+Confirm the domain UUID and disk path against the approved inventory first.
+This is separate from VPS deployment and runs on the hypervisor only.
+
+```sh
+virsh -c qemu:///system domblklist compatlab-worker-01
+install -Dm644 infra/worker_space.py ~/.local/lib/compatlab/worker_space.py
+install -d ~/.config/compatlab ~/.config/systemd/user
+printf 'WORKER_UUID=%s\n' "$(virsh -c qemu:///system domuuid compatlab-worker-01)" > ~/.config/compatlab/worker-space.env
+install -m644 infra/compatlab-worker-space.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now compatlab-worker-space.timer
+```
+
+The timer requires a paused I/O state, only a vda no-space error and an actual
+reading below 40 GiB while paused. It samples every minute and waits for
+at least 55 GiB free for ten minutes, resetting the wait after missed samples.
+It rechecks the VM and free space before one resume attempt per observed VM
+instance in the user manager's runtime directory. It never frees files or
+changes admission. A running VM can retain an old block error.
+Stop the timer and any active check before host maintenance with
+`systemctl --user disable --now compatlab-worker-space.timer` and
+`systemctl --user stop compatlab-worker-space.service`.
+
+Review `journalctl --user -u compatlab-worker-space.service` and the existing
+worker and storage alerts. Unobserved, ambiguous and repeated faults need
+manual diagnosis. Check the reconciled heartbeat, guard, a real scan and a
+fresh backup after recovery. This cannot provide dedicated storage or prevent
+other workloads filling the filesystem.
