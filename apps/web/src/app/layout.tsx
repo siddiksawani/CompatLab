@@ -46,6 +46,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <a href="https://github.com/siddiksawani/CompatLab" rel="noreferrer">
               GitHub
             </a>
+            <a href="/scan">Project checker</a>
             <a href="/methodology">Methodology &amp; CLI</a>
             <a href="/api">Public API</a>
             <a href="/articles">Articles</a>

@@ -32,6 +32,9 @@ export function CompatibilityDirectory({
         ]}
       />
       <h1>{directoryTitle(failures)}</h1>
+      <p>
+        <a href="/scan">Compare your npm lockfile with these reports</a>
+      </p>
       <p className="lede">
         {failures
           ? "These exact npm package versions had at least one recorded loading failure. Compare Node.js, Bun and Deno, then open the original report to inspect the failing import or require."

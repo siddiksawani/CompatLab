@@ -183,6 +183,10 @@ export default async function MigrationArticle() {
       </p>
       <EvidenceLinks {...examples.grpc} />
 
+      <p>
+        <a href="/scan">Check your npm dependencies locally</a> to find exact matches before running
+        your application tests.
+      </p>
       <h2 id="checklist">What to record before you switch</h2>
       <ul>
         <li>The exact version, import path and mode for each dependency on a critical path.</li>

@@ -2,6 +2,8 @@
 
 Check whether the exact npm package version in your lockfile has been observed loading on Node.js, Bun or Deno. [Search packages on compatlab.me](https://compatlab.me/) and open a report to see the tested runtime versions, import paths and results. You can read and share reports without signing in.
 
+[Check a whole project](https://compatlab.me/scan) by choosing an npm lockfile or package.json. The comparison runs in your browser against public report summaries. The file and unmatched package names stay local. Select a runtime and switch between root import and require. Missing versions remain unknown and no packages are executed.
+
 ## Try a report
 
 Suppose you plan to move an Express app to Bun. In the [`express@5.3.0` report](https://compatlab.me/reports/9a5615c8-ec6c-4b1f-8817-d5febb04890c), all eight root loading checks passed on October 12, 2026, on Linux amd64 with glibc.
