@@ -38,6 +38,17 @@ it("matches exact versions without guessing ranges, aliases, tags or version nei
   expect(compare({ dependencies: { express: "5.2.1" } })[0]?.report).toEqual(catalog[0]);
 });
 
+it("keeps other tested versions separate from matches and omits external sources", () => {
+  for (const version of ["^6.0.0", "5.2.0"]) {
+    const row = compare({ dependencies: { express: version } })[0];
+    expect(row?.report).toBeUndefined();
+    expect(row?.alternatives).toEqual(catalog);
+  }
+  for (const version of ["npm:other@1.0.0", "5.2.1", "workspace:*"]) {
+    expect(compare({ dependencies: { express: version } })[0]?.alternatives).toEqual([]);
+  }
+});
+
 it.each([2, 3])(
   "uses npm v%i packages including nested scopes, deduping only identical versions",
   (lockfileVersion) => {

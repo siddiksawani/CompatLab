@@ -6,6 +6,8 @@ export type ProjectReport = {
   version: string;
   id: string;
   current: boolean;
+  outcome: CompatibilityOutcome;
+  complete: boolean;
   observedAt: string | null;
   profiles: {
     profileId: string;
@@ -35,6 +37,8 @@ async function loadCatalog() {
         ...report.artifact,
         id: report.id,
         current: matchesCurrentMatrix,
+        outcome: report.outcome,
+        complete: report.coverageComplete,
         observedAt: report.observedAt,
         profiles: report.matrix.images.map(({ profileId, kind, version }) => {
           const get = (mode: "esm" | "commonjs") =>

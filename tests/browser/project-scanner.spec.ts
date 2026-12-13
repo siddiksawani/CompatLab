@@ -34,6 +34,7 @@ test("matches locally and links the exact report without uploading names or crea
   });
   await expect(page.getByText("@local/private-canary 1.2.3")).toBeVisible();
   await expect(page.locator(".scan-list a")).toHaveAttribute("href", path);
+  await expect(page.getByText(/^Full report ·/)).toBeVisible();
   await page.getByLabel("Include dev dependencies").uncheck();
   await expect(page.getByText("1 exact match · 0 unmatched")).toBeVisible();
   await page.getByRole("combobox", { name: "Root loading method" }).selectOption("commonjs");
@@ -48,6 +49,22 @@ test("matches locally and links the exact report without uploading names or crea
         .analyze()
     ).violations,
   ).toEqual([]);
+  await input.setInputFiles({
+    name: "package-lock.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: { "node_modules/compatlab-browser-fixture": { version: "9.8.7" } },
+      }),
+    ),
+  });
+  await expect(page.getByText("0 exact matches · 1 unmatched")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "View separate report for compatlab-browser-fixture@1.0.0" }),
+  ).toHaveAttribute("href", path);
+  await expect(page.locator(".scan-list .result")).toHaveCount(0);
+  await expectResponsiveLayout(page);
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(page.locator(".scan-list")).toHaveCount(0);
   expect(seen.join(" ")).not.toContain("private-canary");

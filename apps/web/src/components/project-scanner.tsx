@@ -135,8 +135,8 @@ export function ProjectScanner({
                 </label>
               </div>
               <p className="muted">
-                A match means there is a report for this version. Each result below applies only to
-                the selected loading method.
+                A match means there is a report for this version. Runtime results cover the selected
+                root loading method. The full report includes all recorded checks.
               </p>
               <ul className="scan-list">
                 {result.matches.map(({ report }) => {
@@ -154,6 +154,12 @@ export function ProjectScanner({
                           {report.current ? "Current matrix" : "Earlier matrix"} ·{" "}
                           {report.observedAt?.slice(0, 10) ?? "Undated"}
                         </div>
+                        {(report.outcome !== "pass" || !report.complete) && (
+                          <strong>
+                            Full report · {labels[report.outcome]}
+                            {!report.complete && " · Limited coverage"}
+                          </strong>
+                        )}
                       </div>
                       {profiles.length === 0 && <span>No observation for this runtime</span>}
                       {profiles.map((profile) => {
@@ -177,11 +183,11 @@ export function ProjectScanner({
             <>
               <h3>Unmatched dependencies</h3>
               <p>
-                Missing evidence tells you nothing about compatibility. Use a lockfile for ranges
-                and test remaining dependencies in your app.
+                Use a lockfile for ranges. Other tested versions are shown for reference only and
+                may fall outside your range. Test unmatched dependencies in your app.
               </p>
               <ul className="scan-list">
-                {result.gaps.slice(0, limit).map(({ name, spec, source }) => (
+                {result.gaps.slice(0, limit).map(({ name, spec, source, alternatives }) => (
                   <li key={JSON.stringify([name, spec, source])}>
                     <code>
                       {name} {spec}
@@ -193,6 +199,23 @@ export function ProjectScanner({
                           ? "Needs an exact version"
                           : "No match in this catalog"}
                     </span>
+                    {alternatives.length > 0 && (
+                      <div>
+                        <span className="fine">Other tested versions</span>
+                        <div>
+                          {alternatives.map(({ id, version }) => (
+                            <a
+                              className="scan-alternative"
+                              key={id}
+                              href={`/reports/${id}`}
+                              aria-label={`View separate report for ${name}@${version}`}
+                            >
+                              {version}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

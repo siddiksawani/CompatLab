@@ -102,8 +102,13 @@ export function matchDependencies<T extends { name: string; version: string }>(
     versions.set(item.version, item);
     byName.set(item.name, versions);
   }
-  return entries.map((entry) => ({
-    ...entry,
-    report: entry.source === "npm" ? byName.get(entry.name)?.get(entry.spec) : undefined,
-  }));
+  return entries.map((entry) => {
+    const known = entry.source === "external" ? undefined : byName.get(entry.name);
+    const report = entry.source === "npm" ? known?.get(entry.spec) : undefined;
+    return {
+      ...entry,
+      report,
+      alternatives: !report && known ? [...known.values()].slice(0, 3) : [],
+    };
+  });
 }
