@@ -1,0 +1,10 @@
+[Unit]
+Description=Check CompatLab worker for a disk-full pause
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/compatlab/worker-space.env
+ExecStart=/usr/bin/python3 -I %h/.local/lib/compatlab/worker_space.py
+TimeoutStartSec=45s
+NoNewPrivileges=yes
+UMask=0077
