@@ -1,5 +1,5 @@
-import { reportControlError } from "@compatlab/catalog/web";
-import { packageEvidencePath } from "../../../components/labels";
+import { reportControlError, SITEMAP_LIMIT } from "@compatlab/catalog/web";
+import { packageEvidencePath, packageOverviewPath } from "../../../components/labels";
 import { articles } from "../../../content/articles";
 import {
   compatibilityDirectory,
@@ -28,6 +28,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ par
             : true,
       );
     }
+    const packages = part.startsWith("npm-") ? await discoveryPackages(part[4] ?? "") : [];
+    const names = [...new Set(packages.map((pkg) => pkg.name))].filter(
+      (name) => name !== "compatibility",
+    );
+    if (packages.length + names.length > SITEMAP_LIMIT) throw new Error("Package sitemap is full.");
     const entries =
       part === "pages.xml"
         ? pages.map((path) => {
@@ -40,10 +45,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ par
             };
           })
         : part.startsWith("npm-")
-          ? (await discoveryPackages(part[4] ?? "")).map((pkg) => ({
-              url: publicOrigin() + packageEvidencePath(pkg.name, pkg.version),
-              updatedAt: null,
-            }))
+          ? [
+              ...names.map((name) => ({
+                url: publicOrigin() + packageOverviewPath(name),
+                updatedAt: null,
+              })),
+              ...packages.map((pkg) => ({
+                url: publicOrigin() + packageEvidencePath(pkg.name, pkg.version),
+                updatedAt: null,
+              })),
+            ]
           : (await discoveryReports(part[0])).map((report) => ({
               url: `${publicOrigin()}/reports/${report.id}`,
               updatedAt: report.updatedAt,

@@ -3,13 +3,24 @@ import { Breadcrumbs } from "../../../components/breadcrumbs";
 import { CompatibilityAnswers } from "../../../components/compatibility-answers";
 import { Copy } from "../../../components/copy";
 import { FailureDetails } from "../../../components/failure-details";
-import { labels, observedDate, packageEvidencePath, packageUrl } from "../../../components/labels";
+import {
+  labels,
+  observedDate,
+  packageEvidencePath,
+  packageOverviewPath,
+  packageUrl,
+} from "../../../components/labels";
+import { PackageOverview } from "../../../components/package-overview";
 import { RuntimeMatrix } from "../../../components/runtime-matrix";
 import { plannedCoverageSummary, versionPageAnswer } from "../../../server/compatibility-copy";
 import { badgeAvailable, badgeGroupCount, badgeMarkdown } from "../../../server/loading-badge";
 import { pageMetadata, publicOrigin } from "../../../server/metadata";
-import { otherReportObservations, packageEvidence } from "../../../server/package-evidence";
-import { parsePackagePath } from "../../../server/package-path";
+import {
+  otherReportObservations,
+  packageEvidence,
+  packageOverview,
+} from "../../../server/package-evidence";
+import { parsePackageNamePath, parsePackagePath } from "../../../server/package-path";
 import { recordPageUsage } from "../../../server/usage";
 
 type Props = { params: Promise<{ slug: string[] }> };
@@ -22,6 +33,16 @@ async function load({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props) {
+  const packageName = parsePackageNamePath((await props.params).slug);
+  if (packageName) {
+    const overview = await packageOverview(packageName);
+    if (!overview) notFound();
+    return pageMetadata(
+      `${packageName} compatibility with Node.js, Bun and Deno`,
+      `${versionPageAnswer(overview.summary)} Compare tested releases, runtime versions and import and require results.`,
+      packageOverviewPath(packageName),
+    );
+  }
   const { summary } = await load(props);
   const { name, version } = summary.artifact;
   return pageMetadata(
@@ -32,6 +53,12 @@ export async function generateMetadata(props: Props) {
 }
 
 export default async function PackageEvidencePage(props: Props) {
+  const packageName = parsePackageNamePath((await props.params).slug);
+  if (packageName) {
+    const overview = await packageOverview(packageName);
+    if (!overview) notFound();
+    return <PackageOverview overview={overview} />;
+  }
   const { summary, available } = await load(props);
   const [otherObservations] = await Promise.all([
     otherReportObservations(summary.id),
@@ -49,6 +76,7 @@ export default async function PackageEvidencePage(props: Props) {
         items={[
           { name: "Home", path: "/" },
           { name: "npm compatibility", path: "/npm/compatibility" },
+          ...(name === "compatibility" ? [] : [{ name, path: packageOverviewPath(name) }]),
           { name: `${name}@${version}`, path: packageEvidencePath(name, version) },
         ]}
       />

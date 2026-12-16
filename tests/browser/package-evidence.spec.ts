@@ -125,7 +125,16 @@ for (const name of ["compatlab-browser-fixture", "@compatlab/browser-fixture"]) 
     const reportUrl = page.url();
     const reportId = new URL(reportUrl).pathname.split("/").at(-1);
     const counts = await (await fixture(request, "counts")).json();
-    const path = `/npm/${name}/1.0.0`;
+    const overviewPath = `/npm/${name}`;
+    const path = `${overviewPath}/1.0.0`;
+    const overview = await request.get(overviewPath);
+    expect(overview.status()).toBe(200);
+    const overviewHtml = await overview.text();
+    expect(overviewHtml).toContain(
+      `rel="canonical" href="${new URL(overviewPath, reportUrl).href}"`,
+    );
+    expect(overviewHtml).toContain("Tested versions");
+    expect(overviewHtml).toContain(`href="${path}"`);
     await page.getByRole("link", { name: "Version summary", exact: true }).click();
     await expect(page).toHaveURL(new URL(path, reportUrl).href);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", page.url());
@@ -220,6 +229,7 @@ for (const name of ["compatlab-browser-fixture", "@compatlab/browser-fixture"]) 
     expect(await (await request.get("/sitemaps/pages.xml")).text()).not.toContain(
       "/npm/compatibility/failures",
     );
+    expect(sitemaps.join("").split(`${overviewPath}</loc>`).length - 1).toBe(1);
     expect(sitemaps.join("").split(path).length - 1).toBe(1);
     const agentGuide = await request.get("/llms.txt");
     expect(agentGuide.headers()["content-type"]).toContain("text/markdown");
@@ -251,6 +261,8 @@ for (const name of ["compatlab-browser-fixture", "@compatlab/browser-fixture"]) 
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     const withdrawn = await packageSitemaps(request);
     expect(withdrawn.join("")).not.toContain(path);
+    expect(withdrawn.join("")).not.toContain(`${overviewPath}</loc>`);
+    expect((await request.get(overviewPath)).status()).toBe(404);
     await page.goto("/npm/compatibility");
     await expect(page.getByRole("link", { name: `${name}@1.0.0`, exact: true })).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");

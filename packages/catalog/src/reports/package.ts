@@ -38,6 +38,16 @@ export async function findOtherPackageReports(
 ) {
   assertPackageName(name);
   if (!isExactVersion(selectedVersion)) throw new TypeError("Expected an exact package version.");
+  return packageHistory(db, matrixId, name, selectedVersion);
+}
+
+export async function packageHistory(
+  db: CatalogReader,
+  matrixId: string,
+  name: string,
+  exclude?: string,
+) {
+  assertPackageName(name);
   z.uuid().parse(matrixId);
   const result = await db.execute<{ report: unknown }>(sql`
     SELECT jsonb_build_object(
@@ -53,11 +63,11 @@ export async function findOtherPackageReports(
       FROM packages p JOIN package_versions v ON v.package_id=p.id
       JOIN preparations prep ON prep.artifact_id=v.id JOIN scans s ON s.preparation_id=prep.id
       JOIN matrices m ON m.id=s.matrix_id JOIN reports r ON r.scan_id=s.id
-      WHERE p.name=${name} AND v.version<>${selectedVersion} AND ${selectionAllowed}
+      WHERE p.name=${name} ${exclude ? sql`AND v.version<>${exclude}` : sql``} AND ${selectionAllowed}
         AND s.state IN ('completed','inconclusive') AND s.assertion_revision_id IS NULL
         AND r.classifier_revision=${CLASSIFIER_REVISION}
         AND r.invalidated_at IS NULL AND r.replaced_by IS NULL
       ORDER BY v.version,(m.id=${matrixId}) DESC,s.requested_at DESC,s.id,r.created_at DESC,r.id
-    ) chosen ORDER BY payload->>'observedAt' DESC NULLS LAST,version LIMIT 5`);
+    ) chosen ORDER BY payload->>'observedAt' DESC NULLS LAST,version LIMIT ${exclude ? 5 : 50}`);
   return result.rows.map((row) => otherReportSchema.parse(row.report));
 }

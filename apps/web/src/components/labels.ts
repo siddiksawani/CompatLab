@@ -52,6 +52,15 @@ export function packageUrl(name: string, version?: string) {
   const query = new URLSearchParams({ name, ...(version ? { version } : {}) });
   return `/packages?${query}`;
 }
+export function packageOverviewPath(name: string) {
+  return (
+    "/npm/" +
+    name
+      .split("/")
+      .map((part) => encodeURIComponent(part).replace(/^%40/, "@"))
+      .join("/")
+  );
+}
 export function packageEvidencePath(name: string, version: string) {
   const parts = [...name.split("/"), version].map((part) =>
     encodeURIComponent(part).replace(/^%40/, "@"),
