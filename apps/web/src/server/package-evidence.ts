@@ -1,6 +1,7 @@
 import {
   findOtherReportObservations,
   findPackageReport,
+  packageHistory,
   reportControlError,
 } from "@compatlab/catalog/web";
 import { reportSummaryEnvelopeSchema } from "@compatlab/contracts";
@@ -43,3 +44,14 @@ export async function otherReportObservations(reportId: string) {
     clearTimeout(timer);
   }
 }
+
+const histories = createReadQueue<Awaited<ReturnType<typeof packageHistory>>>();
+export const packageOverview = cache(async (name: string) => {
+  const { catalog, config } = webRuntime();
+  const versions = await histories(name, () => packageHistory(catalog.db, config.matrixId, name));
+  const featured = versions[0];
+  if (!featured) return null;
+  const selected = await packageEvidence(name, featured.version);
+  if (!selected || selected.summary.id !== featured.id) return null;
+  return { versions, ...selected };
+});

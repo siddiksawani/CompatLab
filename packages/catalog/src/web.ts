@@ -11,5 +11,5 @@ export {
   usageRecorder,
 } from "./public/usage.js";
 export * from "./reports/discovery.js";
-export { findOtherPackageReports, findPackageReport } from "./reports/package.js";
+export { findOtherPackageReports, findPackageReport, packageHistory } from "./reports/package.js";
 export { initializeTelemetry, reportControlError } from "./telemetry.js";

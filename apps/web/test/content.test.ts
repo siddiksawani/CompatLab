@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { coverageSummary, packageEvidencePath } from "../src/components/labels.js";
 import { markdownPath, prefersMarkdown } from "../src/server/content-discovery.js";
 import { publicOpenApi } from "../src/server/openapi.js";
-import { parsePackagePath } from "../src/server/package-path.js";
+import { parsePackageNamePath, parsePackagePath } from "../src/server/package-path.js";
 
 it("normalizes exact package paths consistently for metadata and page rendering", () => {
   expect(packageEvidencePath("@scope/name", "1.0.0+build.1")).toBe(
@@ -23,6 +23,20 @@ it("normalizes exact package paths consistently for metadata and page rendering"
     ["%2540scope", "name", "1.0.0"],
   ])
     expect(parsePackagePath(parts)).toBeNull();
+});
+
+it("keeps package overviews separate from version and directory paths", () => {
+  expect(parsePackageNamePath(["sharp"])).toBe("sharp");
+  expect(parsePackageNamePath(["%40scope", "name"])).toBe("@scope/name");
+  for (const parts of [
+    [],
+    ["compatibility"],
+    ["name", "1.0.0"],
+    ["@scope%2Fname"],
+    ["%"],
+    ["@scope", "name", "1.0.0"],
+  ])
+    expect(parsePackageNamePath(parts)).toBeNull();
 });
 
 describe("content negotiation", () => {

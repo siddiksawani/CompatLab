@@ -7,7 +7,7 @@ import {
   type loadDirectory,
 } from "../server/compatibility-directory";
 import { Breadcrumbs } from "./breadcrumbs";
-import { labels, observedDate, packageEvidencePath } from "./labels";
+import { labels, observedDate, packageEvidencePath, packageOverviewPath } from "./labels";
 
 export function CompatibilityDirectory({
   page,
@@ -119,6 +119,13 @@ export function CompatibilityDirectory({
                 Observed {observedDate(report.observedAt)}
                 {!matchesCurrentMatrix && " · Earlier execution environment"}
               </p>
+              {report.artifact.name !== "compatibility" && (
+                <p>
+                  <a href={packageOverviewPath(report.artifact.name)}>
+                    All tested versions of {report.artifact.name}
+                  </a>
+                </p>
+              )}
               <a href={`/reports/${report.id}`}>
                 Full loading report for {report.artifact.name}@{report.artifact.version}
               </a>
