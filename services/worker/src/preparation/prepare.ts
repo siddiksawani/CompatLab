@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { chmod, chown, lstat, mkdir, rm, statfs, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -373,7 +374,15 @@ export async function runInstaller(options: {
   return { ...result, oomKilled, downloadLimitExceeded, ...(failure ? { failure } : {}) };
 }
 
+// Share a successful host check only within a single remote assignment.
+const verifiedHost = new AsyncLocalStorage<boolean>();
+export async function withVerifiedHost<T>(work: () => Promise<T>): Promise<T> {
+  await assertPreparationHost();
+  return verifiedHost.run(true, work);
+}
+
 export async function assertPreparationHost(): Promise<void> {
+  if (verifiedHost.getStore()) return;
   const info = await inspectDocker();
   const endpoint = await docker(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"]);
   if (

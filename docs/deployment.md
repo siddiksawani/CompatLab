@@ -85,7 +85,9 @@ After launch, add a Domain property in Google Search Console, publish its TXT ve
 3. Install private configuration/database/app with admission disabled.
 4. Qualify runsc inside the VM, register images/matrix/token, test guard/backups/restore.
 5. Finish DNS, certificates, Cloudflare proxy/trust/firewall and external health checks.
-6. Enable capacity-one scanning; test a real scan, cached reports, outage and restart recovery.
+6. Enable two worker slots on the qualified 4 vCPU, 8 GiB VM. Verify a real scan, cached reports, outage and restart recovery. Keep the single preparation limit and resource headroom checks. Roll back the release if timeouts, cleanup failures or resource pressure increase.
+
+Automatic groups with no applicable entries finish in the planning transaction with zero attempts and empty evidence. Their cells remain visible as `not_applicable`. Assertion jobs still run independently. For each remote execution the worker checks the host once, revalidates the sealed snapshot and verifies the runtime image before launching the sandbox. Concurrent assignments do not share verification results.
 7. Complete email/external monitoring and Search Console, recording unfinished operator steps explicitly.
 
 References: [WireGuard](https://www.wireguard.com/quickstart/), [Ubuntu libvirt](https://ubuntu.com/server/docs/how-to/virtualisation/libvirt/), [Docker firewall behavior](https://docs.docker.com/engine/network/packet-filtering-firewalls/), [Cloudflare IPs](https://www.cloudflare.com/ips/), [Caddy trusted proxies](https://caddyserver.com/docs/caddyfile/options#trusted-proxies), [Cloudflare Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/), [Google sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap).

@@ -11,10 +11,9 @@ import { docker } from "../command.js";
 import { CleanupError } from "../lifecycle/cleanup.js";
 import type { ExecutionSupervisor } from "../lifecycle/supervisor.js";
 import { readBoundedFile } from "../preparation/files.js";
-import { INSTALLER_IMAGE, PREPARATION_PROFILE } from "../preparation/prepare.js";
+import { INSTALLER_IMAGE, PREPARATION_PROFILE, withVerifiedHost } from "../preparation/prepare.js";
 import { PROXY_IMAGE } from "../preparation/proxy.js";
 import { reuseSnapshot } from "../preparation/reuse.js";
-import { verifyRuntimeImages } from "../runtime/images.js";
 
 export async function executeAssignment(
   supervisor: ExecutionSupervisor,
@@ -59,94 +58,103 @@ export async function executeAssignment(
           omittedOptional: snapshot.omittedOptional,
         });
       }
-      await verifyRuntimeImages([job.image]);
-      supervisor.pinSnapshot(job.snapshot.id, scope);
-      const snapshot = await reuseSnapshot(
-        job.snapshot.id,
-        join(supervisor.stateDirectory, "snapshots"),
-        artifact,
-        signal,
-      );
-      if (
-        snapshot.generation !== job.snapshot.generation ||
-        snapshot.lock.digest !== job.snapshot.lockDigest ||
-        snapshot.tree.digest !== job.snapshot.treeDigest ||
-        snapshot.profileRevision !== job.snapshot.profileRevision ||
-        snapshot.installerImage !== job.snapshot.installerImage
-      )
-        throw new TypeError("The assigned snapshot is unavailable or changed.");
-      if (job.kind === "assertion") {
+      return withVerifiedHost(async () => {
+        supervisor.pinSnapshot(job.snapshot.id, scope);
+        const snapshot = await reuseSnapshot(
+          job.snapshot.id,
+          join(supervisor.stateDirectory, "snapshots"),
+          artifact,
+          signal,
+        );
         if (
-          assertionDigest(job.bundle) !== job.revisionDigest ||
-          job.bundle.manifest.packageName !== job.artifact.name ||
-          !matchingVersions([job.artifact.version], job.bundle.manifest.packageRange).length
+          snapshot.generation !== job.snapshot.generation ||
+          snapshot.lock.digest !== job.snapshot.lockDigest ||
+          snapshot.tree.digest !== job.snapshot.treeDigest ||
+          snapshot.profileRevision !== job.snapshot.profileRevision ||
+          snapshot.installerImage !== job.snapshot.installerImage
         )
-          throw new TypeError("Assertion input identity mismatch.");
-        const evidence = await supervisor.assertion(snapshot, job.image, job.bundle, scope, signal);
-        let remaining = job.maxLogBytes;
-        for (const stream of ["stdout", "stderr"] as const) {
-          const bytes = Buffer.from(evidence.session.logs[stream]);
-          evidence.session.logs[stream] = new TextDecoder().decode(bytes.subarray(0, remaining), {
-            stream: true,
-          });
-          evidence.session.logs[`${stream}Truncated`] ||= bytes.length > remaining;
-          remaining -= Math.min(bytes.length, remaining);
+          throw new TypeError("The assigned snapshot is unavailable or changed.");
+        if (job.kind === "assertion") {
+          if (
+            assertionDigest(job.bundle) !== job.revisionDigest ||
+            job.bundle.manifest.packageName !== job.artifact.name ||
+            !matchingVersions([job.artifact.version], job.bundle.manifest.packageRange).length
+          )
+            throw new TypeError("Assertion input identity mismatch.");
+          const evidence = await supervisor.assertion(
+            snapshot,
+            job.image,
+            job.bundle,
+            scope,
+            signal,
+          );
+          let remaining = job.maxLogBytes;
+          for (const stream of ["stdout", "stderr"] as const) {
+            const bytes = Buffer.from(evidence.session.logs[stream]);
+            evidence.session.logs[stream] = new TextDecoder().decode(bytes.subarray(0, remaining), {
+              stream: true,
+            });
+            evidence.session.logs[`${stream}Truncated`] ||= bytes.length > remaining;
+            remaining -= Math.min(bytes.length, remaining);
+          }
+          return { kind: "assertion", evidence } as const;
         }
-        return { kind: "assertion", evidence };
-      }
-      const runtime = job.plan.runtimes.find(
-        (runtime) => runtime.profileId === job.image.profileId,
-      );
-      if (!runtime) throw new TypeError("The assigned runtime is missing from its plan.");
-      const selected = (entry: typeof runtime.root, enabled: boolean) => ({
-        ...entry,
-        esm:
-          enabled && job.mode === "esm"
-            ? entry.esm
-            : { applicable: false as const, reason: "not_exported" as const },
-        commonjs:
-          enabled && job.mode === "commonjs"
-            ? entry.commonjs
-            : { applicable: false as const, reason: "not_exported" as const },
-      });
-      const plan = {
-        ...job.plan,
-        runtimes: [
+        const runtime = job.plan.runtimes.find(
+          (runtime) => runtime.profileId === job.image.profileId,
+        );
+        if (!runtime) throw new TypeError("The assigned runtime is missing from its plan.");
+        const selected = (entry: typeof runtime.root, enabled: boolean) => ({
+          ...entry,
+          esm:
+            enabled && job.mode === "esm"
+              ? entry.esm
+              : { applicable: false as const, reason: "not_exported" as const },
+          commonjs:
+            enabled && job.mode === "commonjs"
+              ? entry.commonjs
+              : { applicable: false as const, reason: "not_exported" as const },
+        });
+        const plan = {
+          ...job.plan,
+          runtimes: [
+            {
+              ...runtime,
+              root: selected(runtime.root, job.group === "root"),
+              entries:
+                job.group === "subpaths"
+                  ? runtime.entries.map((entry) => selected(entry, true))
+                  : [],
+            },
+          ],
+        };
+        const backend = await supervisor.backend(snapshot, [job.image], scope);
+        let logsRemaining = job.maxLogBytes;
+        const results = await executePlan(
+          plan,
+          [job.image],
           {
-            ...runtime,
-            root: selected(runtime.root, job.group === "root"),
-            entries:
-              job.group === "subpaths" ? runtime.entries.map((entry) => selected(entry, true)) : [],
+            async run(input, image, signal) {
+              const session = await backend.run(input, image, signal);
+              for (const stream of ["stdout", "stderr"] as const) {
+                const bytes = Buffer.from(session.logs[stream]);
+                if (bytes.length > logsRemaining) session.logs[`${stream}Truncated`] = true;
+                session.logs[stream] = new TextDecoder().decode(bytes.subarray(0, logsRemaining), {
+                  stream: true,
+                });
+                logsRemaining -= Math.min(bytes.length, logsRemaining);
+              }
+              return session;
+            },
           },
-        ],
-      };
-      const backend = await supervisor.backend(snapshot, [job.image], scope);
-      let logsRemaining = job.maxLogBytes;
-      const results = await executePlan(
-        plan,
-        [job.image],
-        {
-          async run(input, image, signal) {
-            const session = await backend.run(input, image, signal);
-            for (const stream of ["stdout", "stderr"] as const) {
-              const bytes = Buffer.from(session.logs[stream]);
-              if (bytes.length > logsRemaining) session.logs[`${stream}Truncated`] = true;
-              session.logs[stream] = new TextDecoder().decode(bytes.subarray(0, logsRemaining), {
-                stream: true,
-              });
-              logsRemaining -= Math.min(bytes.length, logsRemaining);
-            }
-            return session;
-          },
-        },
-        signal,
-        Math.max(1024, job.maxEvidenceBytes - 4096),
-      );
-      const evidence = results.find(
-        (result) => result.group === job.group && result.mode === job.mode,
-      );
-      if (!evidence) throw new Error("Assigned probe result missing.");
-      return { kind: "run", evidence };
+          signal,
+          Math.max(1024, job.maxEvidenceBytes - 4096),
+        );
+        const evidence = results.find(
+          (result) => result.group === job.group && result.mode === job.mode,
+        );
+        if (!evidence) throw new Error("Assigned probe result missing.");
+        return { kind: "run", evidence } as const;
+      });
     });
   } catch (error) {
     if (signal.aborted || error instanceof CleanupError || supervisor.capacity.blocked) throw error;

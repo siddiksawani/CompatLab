@@ -1,5 +1,5 @@
 import type { ProbePlan } from "@compatlab/contracts";
-import { PreparationError, planProbes, runtimeProfile } from "@compatlab/engine";
+import { initialProbeGroup, PreparationError, planProbes, runtimeProfile } from "@compatlab/engine";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { allowedAssertion } from "../assertions/policy.js";
 import { refreshWorkerAvailability } from "../availability.js";
@@ -173,22 +173,37 @@ export async function advanceScan(
       .update(scans)
       .set({ plan, state: "running", progressRevision: sql`${scans.progressRevision}+1` })
       .where(eq(scans.id, scan.id));
-    for (const image of images)
+    for (const image of images) {
+      const runtime = plan.runtimes.find((item) => item.profileId === image.profileId);
+      if (!runtime) throw new Error("The plan is missing a selected runtime.");
       for (const probeGroup of ["root", "subpaths"] as const)
         for (const mode of ["esm", "commonjs"] as const) {
+          const initial = initialProbeGroup(runtime, probeGroup, mode);
+          const empty = initial.entries.length === 0;
           const [run] = await tx
             .insert(runs)
             .values({
               scanId: scan.id,
               matrixId: scan.matrixId,
               imageId: image.id,
+              rawEvidence: empty ? initial : null,
+              logs: empty ? { sessions: [], sanitization: "nul_replacement_v1" } : null,
+              logsExpireAt: empty ? new Date(now.getTime() + 30 * 86400_000) : null,
               probeGroup,
               mode,
             })
             .onConflictDoNothing()
             .returning({ id: runs.id });
-          if (run) await tx.insert(jobs).values({ kind: "run", runId: run.id, scanId: scan.id });
+          if (run)
+            await tx.insert(jobs).values({
+              kind: "run",
+              runId: run.id,
+              scanId: scan.id,
+              state: empty ? "finished" : "queued",
+              attemptSummary: empty ? { outcome: "not_applicable" } : null,
+            });
         }
+    }
     if (scan.assertionRevisionId)
       for (const image of images) {
         const [run] = await tx

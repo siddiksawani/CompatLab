@@ -297,6 +297,49 @@ describe("durable worker scheduling", () => {
       }),
     ).rejects.toMatchObject({ code: "invalid_result" });
   });
+  it.each([
+    { exports: { ".": "./index.js" }, count: 8 },
+    { exports: { "./util": { import: "./util.js" } }, count: 4 },
+    { exports: { ".": null }, count: 0 },
+  ])("dispatches only applicable entries for $exports", async ({ exports, count }) => {
+    const { scan } = await reserve();
+    const job = await next();
+    const result = prepared(job);
+    result.manifestJson = JSON.stringify({ ...JSON.parse(result.manifestJson), exports });
+    await submitJobResult(catalog.db, worker.token, { ...attempt(job), result });
+    await reconcileCatalog(catalog.db);
+    const rows = await catalog.db.select().from(schema.runs);
+    expect(rows).toHaveLength(16);
+    const empty = rows.filter((row) => row.rawEvidence);
+    expect(empty).toHaveLength(16 - count);
+    for (const row of empty)
+      expect(row.rawEvidence).toMatchObject({
+        group: row.probeGroup,
+        mode: row.mode,
+        entries: [],
+        observations: [],
+        sessions: [],
+        interruptions: [],
+        coverage: { planned: 0, observed: 0, untested: 0, interrupted: 0, complete: true },
+      });
+    for (let i = 0; i < count; i++) {
+      const run = await next();
+      expect(run.kind).toBe("run");
+      if (run.kind !== "run") throw new Error("Expected run");
+      expect(run.group).toBe(count === 8 ? "root" : "subpaths");
+      if (count === 4) expect(run.mode).toBe("esm");
+      await submitJobResult(catalog.db, worker.token, {
+        ...attempt(run),
+        result: { kind: "run", evidence: runEvidence(run) },
+      });
+    }
+    expect(await claimJob(catalog.db, worker.token, { sessionId: worker.sessionId })).toBeNull();
+    await reconcileCatalog(catalog.db);
+    expect(await scanProgress(catalog.db, scan.scanId)).toMatchObject({
+      state: "aggregating",
+      jobs: { finished: 17, queued: 1, active: 0 },
+    });
+  });
   it("routes every run to its snapshot owner and creates one aggregation job", async () => {
     const fixture = await finishPreparation();
     const other = await createWorker();

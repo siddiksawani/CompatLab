@@ -20,7 +20,7 @@ await writeFile(
   join(directory, "worker-capabilities.json"),
   JSON.stringify(
     {
-      capacity: 1,
+      capacity: 2,
       capabilities: {
         platform: "linux_amd64_glibc",
         preparationProfiles: [PREPARATION_PROFILE_REVISION],
