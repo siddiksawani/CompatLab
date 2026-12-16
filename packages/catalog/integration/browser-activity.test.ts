@@ -53,3 +53,24 @@ it("deduplicates browser categories across replicas and retains research/automat
   await applyRetention(catalog.db, actor);
   expect((await browserActivity(catalog.db)).activity).toEqual([]);
 });
+
+it("deduplicates project checks even across different coverage outcomes", async () => {
+  const record = browserActivityRecorder(catalog.db);
+  const project = { page: "project", source: "direct", research: true, automated: false } as const;
+  await record({ ...project, actions: ["page_view", "project_all"] });
+  await record({ ...project, actions: ["project_partial", "project_report_opened"] });
+  await record({ ...project, actions: ["project_none"] });
+  const rows = (await browserActivity(catalog.db)).activity.filter((row) => row.page === "project");
+  expect(rows.map((row) => row.action).sort()).toEqual([
+    "page_view",
+    "project_all",
+    "project_checked",
+    "project_none",
+    "project_partial",
+    "project_report_opened",
+  ]);
+  expect(rows.every((row) => row.windows === 1)).toBe(true);
+  await expect(
+    catalog.pool.query("UPDATE browser_activity SET page='home' WHERE action='project_none'"),
+  ).rejects.toThrow(/check constraint/);
+});

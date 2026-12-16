@@ -189,10 +189,16 @@ Release directories and images are retained for diagnosis and rollback. Inspect 
 ## Lookup demand and curated coverage
 
 `sudo compatlab-admin browser-activity` reads first-party browser action categories separately
-from server evidence reads. The fixed page/action pairs are page views on home/package/report/other,
+from server evidence reads. The fixed page/action pairs are page views on home/package/report/project/other,
 search on home, version selection on package, and evidence opens/share copies on report pages.
 Rows retain only day, categories, coarse document-referrer source, voluntary research marker,
-automation flag and shared ten-minute windows, for 30 UTC days (at most 288 rows/day).
+automation flag and shared ten-minute windows, for 30 UTC days (at most 504 rows/day).
+On /scan, project_checked counts windows with a successful file comparison. The first
+comparison of each file contributes project_all, project_partial or project_none according
+to exact matches in the downloaded catalog. Outcomes can overlap within a window across
+files, so do not sum them to count checks. project_report_opened captures clicks on exact
+matches from real files. Examples, invalid files, alternative links and filter changes do
+not generate checks. Match categories say nothing about runtime success.
 Neither windows nor unflagged automation are people, sessions, clicks, conversions or adoption.
 No per-visitor funnel or repeat-user claim can be reconstructed. Keep volunteered task outcomes separate.
 
