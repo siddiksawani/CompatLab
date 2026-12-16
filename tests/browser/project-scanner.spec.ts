@@ -70,3 +70,57 @@ test("matches locally and links the exact report without uploading names or crea
   expect(seen.join(" ")).not.toContain("private-canary");
   expect(await (await fixture(request, "counts")).json()).toEqual(before);
 });
+
+test("only successful file comparisons send coarse project signals", async ({ page, request }) => {
+  await fixture(request, "reset");
+  await requestScan(page, "compatlab-browser-fixture");
+  await finish(page, request, "execute-mixed");
+  const actions: string[] = [];
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "doNotTrack", { value: "0", configurable: true });
+    Object.defineProperty(navigator, "globalPrivacyControl", { value: false, configurable: true });
+  });
+  await page.route("**/api/v1/browser-activity", async (route) => {
+    const signal = route.request().postDataJSON();
+    expect(signal).toEqual({
+      actions: expect.any(Array),
+      page: "project",
+      source: expect.any(String),
+      research: true,
+      automated: expect.any(Boolean),
+    });
+    expect(route.request().headers().referer).toBeUndefined();
+    expect(route.request().headers().cookie).toBeUndefined();
+    actions.push(...signal.actions);
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/scan?research=1");
+  await expect.poll(() => actions).toEqual(["page_view"]);
+  await page.getByRole("button", { name: "Try an example" }).click();
+  await expect(page.getByText("Needs an exact version")).toBeVisible();
+  const choose = (contents: string) =>
+    page.locator("#project-file").setInputFiles({
+      name: "private-canary.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(contents),
+    });
+  await choose("{");
+  await expect(page.locator(".scan").getByRole("alert")).toContainText("JSON");
+  expect(actions).toEqual(["page_view"]);
+  const dependencies = { "compatlab-browser-fixture": "1.0.0" };
+  const devDependencies = { "@local/private-canary": "1.2.3" };
+  await choose(JSON.stringify({ dependencies, devDependencies }));
+  await expect.poll(() => actions).toEqual(["page_view", "project_partial"]);
+  await page.getByLabel("Include dev dependencies").uncheck();
+  await expect(page.getByText("1 exact match · 0 unmatched")).toBeVisible();
+  await choose(JSON.stringify({ dependencies: devDependencies }));
+  await expect.poll(() => actions).toEqual(["page_view", "project_partial", "project_none"]);
+  await choose(JSON.stringify({ dependencies }));
+  await expect
+    .poll(() => actions)
+    .toEqual(["page_view", "project_partial", "project_none", "project_all"]);
+  const link = page.locator(".scan-list a");
+  await link.evaluate((el) => el.addEventListener("click", (event) => event.preventDefault()));
+  await link.click();
+  await expect.poll(() => actions.at(-1)).toBe("project_report_opened");
+});

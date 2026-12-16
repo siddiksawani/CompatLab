@@ -1,18 +1,20 @@
 "use client";
+import type { ProjectAction } from "@compatlab/catalog/web";
 import { activityPage, activitySource, type BrowserAction } from "@compatlab/contracts";
 import { useEffect } from "react";
 
 const sent = new Map<string, number>();
-const pending = new Set<BrowserAction>();
+const pending = new Set<BrowserAction | ProjectAction>();
 let scheduled = false;
-export function recordBrowserAction(action: BrowserAction) {
+export function recordBrowserAction(action: BrowserAction | ProjectAction) {
   try {
     if (
       navigator.doNotTrack === "1" ||
       (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl
     )
       return;
-    const key = `${activityPage(location.pathname)}:${action}`;
+    const page = location.pathname === "/scan" ? "project" : activityPage(location.pathname);
+    const key = `${page}:${action}`;
     const bucket = Math.floor(Date.now() / 600_000);
     if (sent.get(key) === bucket) return;
     sent.set(key, bucket);
@@ -32,7 +34,7 @@ export function recordBrowserAction(action: BrowserAction) {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             actions,
-            page: activityPage(location.pathname),
+            page,
             source: activitySource(document.referrer, location.origin),
             research: new URL(location.href).searchParams.get("research") === "1",
             automated: navigator.webdriver === true,

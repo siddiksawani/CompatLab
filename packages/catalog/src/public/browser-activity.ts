@@ -1,5 +1,6 @@
-import { type BrowserActivity, browserActivitySchema } from "@compatlab/contracts";
+import { browserActivitySchema } from "@compatlab/contracts";
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 import type { CatalogDatabase } from "../database.js";
 import { reportControlError } from "../telemetry.js";
 import {
@@ -9,12 +10,41 @@ import {
   requesterKey,
 } from "./security.js";
 
+// The project checker has its own page and mutually exclusive coverage outcomes.
+// Derive the shared check counter here so a client cannot submit it independently.
+const projectAction = z.enum([
+  "page_view",
+  "project_all",
+  "project_partial",
+  "project_none",
+  "project_report_opened",
+]);
+export type ProjectAction = z.infer<typeof projectAction>;
+const projectEvent = z
+  .strictObject({
+    ...browserActivitySchema.shape,
+    page: z.literal("project"),
+    actions: z.array(projectAction).min(1).max(3),
+  })
+  .refine(
+    ({ actions }) =>
+      new Set(actions).size === actions.length && actions.filter(isOutcome).length <= 1,
+  );
+function isOutcome(action: string) {
+  return action === "project_all" || action === "project_partial" || action === "project_none";
+}
+const webActivity = z.union([browserActivitySchema, projectEvent]);
+type BrowserActivity = z.infer<typeof webActivity>;
+
 export function browserActivityRecorder(db: CatalogDatabase) {
   return async (event: BrowserActivity) => {
     await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL statement_timeout='250ms'`);
       await tx.execute(sql`SET LOCAL lock_timeout='100ms'`);
-      const values = [...event.actions].sort().map(
+      const categories: string[] = [...event.actions];
+      if (event.page === "project" && event.actions.some(isOutcome))
+        categories.push("project_checked");
+      const values = categories.sort().map(
         (action) => sql`(
         (clock_timestamp() AT TIME ZONE 'UTC')::date,
         ${action},${event.page},${event.source},${event.research},${event.automated},
@@ -66,7 +96,7 @@ export function createBrowserActivityApi(
       const attempts = (clients.get(key) ?? 0) + 1;
       clients.set(key, attempts);
       if (attempts > 20) return reply(429, { "retry-after": "60" });
-      const event = browserActivitySchema.parse(await readAdmissionBody(request, config.origin));
+      const event = webActivity.parse(await readAdmissionBody(request, config.origin));
       if (request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1")
         return reply(204);
       const agent = request.headers.get("user-agent") ?? "";

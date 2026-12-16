@@ -1,6 +1,7 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectReport } from "../server/project-catalog";
+import { recordBrowserAction } from "./browser-activity";
 import { labels } from "./labels";
 import { matchDependencies, maxInputBytes, projectDependencies } from "./project-dependencies";
 
@@ -21,6 +22,8 @@ export function ProjectScanner({
   reports: ProjectReport[];
   limited: boolean;
 }) {
+  const [fileRead, setFileRead] = useState(0);
+  const measured = useRef(0);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [dev, setDev] = useState(true);
@@ -32,7 +35,22 @@ export function ProjectScanner({
   const result = useMemo(() => compare(text, dev, reports), [text, dev, reports]);
   const runtimes = [...new Set(reports.flatMap((r) => r.profiles.map((p) => p.runtime)))];
 
+  useEffect(() => {
+    // Count the first comparison only. An example, a stale read or a filter change is not a check.
+    if (!fileRead || fileRead !== sequence.current || fileRead === measured.current) return;
+    measured.current = fileRead;
+    if (!result?.matches) return;
+    recordBrowserAction(
+      !result.matches.length
+        ? "project_none"
+        : result.gaps.length
+          ? "project_partial"
+          : "project_all",
+    );
+  }, [fileRead, result]);
+
   function reset(value = "") {
+    setFileRead(0);
     sequence.current++;
     if (file.current) file.current.value = "";
     setText(value);
@@ -50,6 +68,7 @@ export function ProjectScanner({
       const data = await input.text();
       if (request !== sequence.current) return;
       if (!data) setError("This file is empty.");
+      setFileRead(request);
       setText(data);
     } catch {
       if (request === sequence.current) setError("Couldn’t read that file. Try another file.");
@@ -101,7 +120,9 @@ export function ProjectScanner({
         <p className="fine" id="scan-limits">
           Up to 4 MiB and 5,000 entries. No upload, installs or new scans. This page downloaded{" "}
           {limited ? "a partial catalog of " : ""}
-          {reports.length} public version summaries.
+          {reports.length} public version summaries. We count whether all, some or none of the
+          entries match and when you open an exact match. Names, versions and counts stay out of
+          these <a href="/privacy#retention">activity signals</a>.
         </p>
       </div>
       <noscript>Enable JavaScript to compare your file locally.</noscript>
@@ -147,7 +168,12 @@ export function ProjectScanner({
                   return (
                     <li key={report.id}>
                       <div>
-                        <a href={`/reports/${report.id}`}>
+                        <a
+                          href={`/reports/${report.id}`}
+                          onClick={() => {
+                            if (fileRead) recordBrowserAction("project_report_opened");
+                          }}
+                        >
                           {report.name}@{report.version}
                         </a>
                         <div className="fine">

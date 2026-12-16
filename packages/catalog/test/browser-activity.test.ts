@@ -95,3 +95,24 @@ it("loses measurement rather than failing a visitor action when storage is unava
   expect(stderr).not.toHaveBeenCalledWith(expect.stringContaining("private failure"));
   stderr.mockRestore();
 });
+
+it("limits project signals to one coarse outcome and honors privacy controls", async () => {
+  const record = vi.fn(async () => {});
+  const api = createBrowserActivityApi(config, record);
+  const check = { ...event, page: "project", actions: ["project_partial"] };
+  for (const bad of [
+    { ...check, actions: ["project_checked"] },
+    { ...check, actions: ["project_none", "project_all"] },
+    { ...check, actions: ["project_none", "project_none"] },
+    { ...check, actions: ["share_copied"] },
+    { ...check, page: "other" },
+    { ...check, dependencies: ["private"] },
+    { ...check, count: 1 },
+  ])
+    expect((await api(request(bad))).status).toBe(400);
+  expect((await api(request(check, { "sec-gpc": "1" }))).status).toBe(204);
+  expect((await api(request(check, { dnt: "1" }))).status).toBe(204);
+  expect(record).not.toHaveBeenCalled();
+  expect((await api(request(check))).status).toBe(204);
+  expect(record).toHaveBeenCalledWith(check);
+});
