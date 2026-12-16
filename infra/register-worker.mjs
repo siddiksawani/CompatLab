@@ -14,7 +14,7 @@ const raw = JSON.parse(await readFile(inventoryFile, "utf8"));
 const images = runtimeMatrixSchema.parse(raw.images);
 const capabilities = workerCapabilitiesSchema.parse(raw.capabilities);
 if (
-  raw.capacity !== 1 ||
+  raw.capacity !== 2 ||
   JSON.stringify(capabilities.imageDigests) !== JSON.stringify(images.map((image) => image.imageId))
 )
   throw new Error("Worker inventory and image identities differ.");
@@ -39,9 +39,15 @@ try {
     if (error.code !== "ENOENT") throw error;
   }
   if (registration)
-    await updateWorkerDefinition(catalog.db, registration.workerId, capabilities, 1, actor);
+    await updateWorkerDefinition(
+      catalog.db,
+      registration.workerId,
+      capabilities,
+      raw.capacity,
+      actor,
+    );
   else {
-    registration = await registerWorker(catalog.db, capabilities, 1, actor);
+    registration = await registerWorker(catalog.db, capabilities, raw.capacity, actor);
     await writeFile(registrationFile, JSON.stringify(registration), { flag: "wx", mode: 0o600 });
   }
   process.stdout.write(`${JSON.stringify({ workerId: registration.workerId, matrixId })}\n`);

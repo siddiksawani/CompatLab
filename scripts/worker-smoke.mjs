@@ -347,8 +347,9 @@ async function qualifyReuse() {
       assert.equal(reopened.generation, snapshot.generation);
       assert.equal(reopened.tree.digest, snapshot.tree.digest);
       const backend = await restarted.backend(reopened, images, scanId);
-      for (const image of images) {
-        const result = await backend.run(
+      let peak = 0;
+      const probe = async (image) => {
+        const operation = backend.run(
           {
             schemaVersion: 2,
             probeId: randomUUID(),
@@ -360,9 +361,22 @@ async function qualifyReuse() {
           image,
           AbortSignal.timeout(60_000),
         );
+        const poll = setInterval(() => {
+          peak = Math.max(peak, restarted.capacity.reservations);
+        }, 10);
+        const result = await operation.finally(() => clearInterval(poll));
         assert.equal(result.stopReason, "completed", JSON.stringify(result));
         assert.equal(result.checkpoint.observations[0].outcome, "pass", JSON.stringify(result));
-      }
+      };
+      for (let i = 0; i < images.length; i += 2)
+        await Promise.all(images.slice(i, i + 2).map(probe));
+      assert.equal(
+        peak,
+        2,
+        "Expected two concurrent runtime reservations on the same sealed snapshot",
+      );
+      assert.equal(restarted.capacity.reservations, 0);
+      assert.deepEqual(await readdir(join(state, "jobs")), []);
     });
   } finally {
     await restarted.close();

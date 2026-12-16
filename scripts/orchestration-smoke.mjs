@@ -78,7 +78,7 @@ try {
       planRevision: "explicit_exports_v1",
       policyRevision: "runtime_limits_v2",
     },
-    3,
+    2,
     actor,
   );
   const tokenFile = join(base, "worker-token");
@@ -218,7 +218,8 @@ try {
           [scan.scanId],
         )
       ).rows[0].count;
-      if (active > 0) {
+      assert.ok(active <= 2);
+      if (active === 2) {
         retainedSnapshot = (
           await catalog.pool.query("SELECT snapshot_id FROM preparations WHERE id=$1", [
             scan.preparationId,
@@ -256,6 +257,14 @@ try {
     )
   ).rows;
   assert.equal(runs.length, images.length * 4);
+  const skipped = await catalog.pool.query(
+    "SELECT r.probe_group,j.state FROM runs r JOIN jobs j ON j.run_id=r.id WHERE r.scan_id=$1 AND j.attempt=0",
+    [scan.scanId],
+  );
+  assert.equal(skipped.rowCount, images.length * 2);
+  assert.ok(
+    skipped.rows.every((row) => row.probe_group === "subpaths" && row.state === "finished"),
+  );
   for (const { raw_evidence: evidence } of runs) {
     assert.equal(evidence.coverage.complete, true, JSON.stringify(evidence));
     assert.ok(evidence.observations.every((entry) => entry.outcome === "pass"));

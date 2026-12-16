@@ -101,26 +101,8 @@ export async function executePlan(
     if (!image) throw new TypeError("Missing runtime image.");
     for (const group of ["root", "subpaths"] as const)
       for (const mode of ["esm", "commonjs"] as const) {
-        const entries = (group === "root" ? [runtime.root] : runtime.entries)
-          .filter((entry) => entry[mode].applicable)
-          .map((entry) => entry.specifier);
-        const result: ProbeGroupResult = {
-          profileId: runtime.profileId,
-          group,
-          mode,
-          method: group === "root" ? "fresh_root_v2" : "sequential_batch_v2",
-          entries,
-          sessions: [],
-          observations: [],
-          interruptions: [],
-          coverage: {
-            planned: entries.length,
-            observed: 0,
-            interrupted: 0,
-            untested: entries.length,
-            complete: entries.length === 0,
-          },
-        };
+        const result = initialProbeGroup(runtime, group, mode);
+        const { entries } = result;
         results.push(result);
         assertBudget();
         let startIndex = 0;
@@ -175,4 +157,31 @@ export async function executePlan(
       }
   }
   return results;
+}
+
+export function initialProbeGroup(
+  runtime: ProbePlan["runtimes"][number],
+  group: ProbeGroupResult["group"],
+  mode: ProbeGroupResult["mode"],
+): ProbeGroupResult {
+  const entries = (group === "root" ? [runtime.root] : runtime.entries)
+    .filter((entry) => entry[mode].applicable)
+    .map((entry) => entry.specifier);
+  return {
+    profileId: runtime.profileId,
+    group,
+    mode,
+    method: group === "root" ? "fresh_root_v2" : "sequential_batch_v2",
+    entries,
+    sessions: [],
+    observations: [],
+    interruptions: [],
+    coverage: {
+      planned: entries.length,
+      observed: 0,
+      interrupted: 0,
+      untested: entries.length,
+      complete: entries.length === 0,
+    },
+  };
 }
