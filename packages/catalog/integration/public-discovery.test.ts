@@ -408,6 +408,19 @@ it("links eligible reports from separate executions of the selected artifact", a
   expect(await findOtherReportObservations(catalog.db, currentReportId)).toEqual([]);
 });
 
+it("keeps a fourth earlier observation linked and bounds long histories", async () => {
+  const selected = await insertReport(await insertCurrentScan("completed"));
+  for (let revision = 1; revision <= 24; revision++) {
+    await insertReport(await insertCurrentScan("completed", revision));
+    if (revision === 3) {
+      const observations = await findOtherReportObservations(catalog.db, selected);
+      expect(observations).toHaveLength(4);
+      expect(observations.map(({ id }) => id)).toContain(previousReportId);
+    }
+  }
+  expect(await findOtherReportObservations(catalog.db, selected)).toHaveLength(24);
+});
+
 it("bounds other tested versions to five distinct versions", async () => {
   for (let major = 2; major <= 7; major++) {
     const version = `${major}.0.0`;

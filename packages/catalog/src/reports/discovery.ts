@@ -90,7 +90,7 @@ export async function findOtherReportObservations(db: CatalogReader, reportId: s
       WHERE s.id<>selected.scan_id AND s.assertion_revision_id IS NULL AND ${eligible}
       ORDER BY s.id,r.created_at DESC,r.id
     ) observations
-    ORDER BY "observedAt" DESC NULLS LAST,created_at DESC,id LIMIT 3`);
+    ORDER BY "observedAt" DESC NULLS LAST,created_at DESC,id LIMIT 24`);
   return result.rows.map((row) => otherObservationSchema.parse(row));
 }
 

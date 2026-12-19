@@ -16,7 +16,7 @@ The web app resolves metadata before streaming HTML so crawlers can read report 
 
 The version page opens with a loading answer based on the recorded runtime outcomes. Its title describes the exact-version loading tests, and its description uses the same answer as the page. It shows observation time, coverage and optional prerequisites, then links the complete observation and its provenance. The selected report can change after a rescan or reclassification; `/reports/:id` remains the immutable observation URL to cite. Both pages retain their own canonical URL because the version summary and detailed observation serve different purposes. This does not guarantee that a search engine indexes both.
 
-Exact-version pages also link up to three other completed baseline observations of the same artifact, ordered by observation time. Each execution appears once. The links follow report sitemap eligibility and use immutable report URLs.
+Exact-version pages also link up to 24 other completed baseline observations of the same artifact, ordered by observation time. Each execution appears once. The links follow report sitemap eligibility and use immutable report URLs.
 
 `/sitemaps/npm-{prefix}.xml` partitions packages by the first digit of their package UUID, then deduplicates exact versions. Its policy, baseline/classifier and terminal-state filters match version-page selection, including finished inconclusive observations. It uses bounded queries and the shared two-query discovery limit. No last-modified time is invented for the changing selection. Invalidated, replaced, blocked, quarantined and integrity-anomaly evidence is excluded. UUID report sitemaps remain unchanged.
 
