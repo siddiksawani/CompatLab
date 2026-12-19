@@ -17,6 +17,7 @@ import {
   createPublicApi,
   createReportApi,
   discoverCompatibility,
+  discoverProjectCatalog,
   discoverRecentReports,
   discoverReportPreviews,
   invalidateReport,
@@ -507,7 +508,21 @@ describe("immutable report classification", () => {
     expect(
       (await discoverCompatibility(catalog.db, nextMatrix, { failureRuntime: "bun" })).entries,
     ).toEqual([]);
+    const project = await discoverProjectCatalog(catalog.db, nextMatrix);
+    expect(project.limited).toBe(false);
+    expect(project.entries).toHaveLength(1);
+    expect(project.entries[0]?.matchesCurrentMatrix).toBe(true);
+    expect(project.entries[0]?.report.id).toBe(currentReport.id);
+    expect(project.entries[0]?.report.cells).toEqual(
+      currentReport.cells
+        .filter((c) => c.group === "root")
+        .map(({ profileId, group, mode, outcome }) => ({ profileId, group, mode, outcome })),
+    );
     await invalidateReport(catalog.db, currentReport.id, actor);
+    expect((await discoverProjectCatalog(catalog.db, nextMatrix)).entries[0]).toMatchObject({
+      matchesCurrentMatrix: false,
+      report: { id: report.id },
+    });
     expect(
       (await discoverCompatibility(catalog.db, nextMatrix, { failureRuntime: "bun" })).entries[0],
     ).toMatchObject({ matchesCurrentMatrix: false, report: { id: report.id } });
