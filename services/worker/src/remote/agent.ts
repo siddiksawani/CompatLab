@@ -83,6 +83,7 @@ export async function runWorker(options: {
   } finally {
     cancellation.abort();
     await Promise.allSettled([...active]);
+    client.close();
     await supervisor.close();
   }
   if (failure) throw failure;

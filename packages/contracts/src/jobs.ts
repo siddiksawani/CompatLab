@@ -25,7 +25,7 @@ export const workerCapabilitiesSchema = z.strictObject({
     .array(z.string().regex(/^sha256:[a-f0-9]{64}$/))
     .min(1)
     .max(16),
-  harnessRevision: z.literal("load_v2"),
+  harnessRevision: z.enum(["load_v2", "load_v3"]),
   planRevision: z.literal("explicit_exports_v1"),
   policyRevision: z.literal("runtime_limits_v2"),
 });

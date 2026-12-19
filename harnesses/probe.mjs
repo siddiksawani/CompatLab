@@ -1,7 +1,8 @@
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { types } from "node:util";
 
+const append = appendFileSync;
 const write = writeFileSync;
 const rename = renameSync;
 const stringify = JSON.stringify;
@@ -33,6 +34,12 @@ const checkpoint = {
   observations: [],
 };
 
+const journal = input.group === "subpaths";
+function record(value) {
+  append("/output/checkpoint.jsonl", `${stringify(value)}\n`);
+}
+if (journal) record([3, input.probeId, input.mode, input.group, input.startIndex]);
+
 function save() {
   write("/output/checkpoint.next", stringify(checkpoint));
   rename("/output/checkpoint.next", "/output/checkpoint.json");
@@ -60,8 +67,11 @@ function describeError(error) {
   };
 }
 for (let index = input.startIndex; index < input.entries.length; index++) {
-  checkpoint.activeIndex = index;
-  save();
+  if (journal) record(index);
+  else {
+    checkpoint.activeIndex = index;
+    save();
+  }
   const started = now();
   let resolvedTo = null;
   try {
@@ -91,9 +101,15 @@ for (let index = input.startIndex; index < input.entries.length; index++) {
       durationMs: now() - started,
     };
   }
-  checkpoint.observations.push(observation);
-  checkpoint.activeIndex = null;
+  if (journal) record(observation);
+  else {
+    checkpoint.observations.push(observation);
+    checkpoint.activeIndex = null;
+    save();
+  }
+}
+if (journal) record(true);
+else {
+  checkpoint.completed = true;
   save();
 }
-checkpoint.completed = true;
-save();

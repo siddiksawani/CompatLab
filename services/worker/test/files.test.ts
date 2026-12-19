@@ -17,6 +17,15 @@ afterEach(async () => {
 });
 
 describe("stopped workspace validation", () => {
+  it("cancels an inspection in progress and keeps the next walk independent", async () => {
+    await writeFile(join(root, "large"), Buffer.alloc(8 * 1024 * 1024, 1));
+    const controller = new AbortController();
+    const pending = inspectTree(root, undefined, controller.signal);
+    const second = inspectTree(root);
+    queueMicrotask(() => controller.abort(new Error("cancelled walk")));
+    await expect(pending).rejects.toThrow("cancelled walk");
+    expect((await second).bytes).toBe(8 * 1024 * 1024);
+  });
   it("accepts internal links and hashes bytes and executable mode deterministically", async () => {
     await mkdir(join(root, "lib"));
     await writeFile(join(root, "lib", "index.js"), "export default 1;");
