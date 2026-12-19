@@ -13,6 +13,8 @@ import {
   setCoveragePaused,
   setWorkerGuard,
   skipCoverageTarget,
+  watchedPackages,
+  watchReleases,
 } from "../src/index.js";
 import { lookupRecorder } from "../src/public/measurement.js";
 import { actor, artifact, database, options, seedMatrix } from "./fixtures.js";
@@ -267,4 +269,43 @@ it("caps daily cardinality, expires old aggregates and fails open on measurement
   } finally {
     await catalog.pool.query("ALTER TABLE lookup_demand_unavailable RENAME TO lookup_demand");
   }
+});
+
+it("watches only reviewed npm names, deduplicates and follows exact tag changes", async () => {
+  let latest = "1.0.0";
+  const versions = vi.fn(async (name: string) => {
+    if (name === "sharp") throw new Error("timeout");
+    if (name === "axios") return { versions: ["1.0.0"], tags: { latest: "2.0.0" } };
+    const version = name === "express" ? latest : "1.0.0";
+    return { versions: [version], tags: { latest: version } };
+  });
+  const run = () => watchReleases(catalog.db, matrixId, { versions });
+  expect((await run()).paused).toBe(true);
+  expect(versions).not.toHaveBeenCalled();
+  await setCoveragePaused(catalog.db, false, actor);
+  expect(await run()).toEqual({
+    paused: false,
+    checked: watchedPackages.length,
+    added: watchedPackages.length - 2,
+    failed: ["sharp", "axios"],
+  });
+  expect(versions.mock.calls.map((call) => call[0])).toEqual(watchedPackages);
+  expect((await run()).added).toBe(0);
+  latest = "1.1.0";
+  expect((await run()).added).toBe(1);
+  expect(await countScans()).toBe(0);
+  await setWorkerGuard(catalog.db, true, actor);
+  expect((await run()).paused).toBe(true);
+});
+it("rechecks operator pause after monitoring metadata without holding the catalog lock", async () => {
+  await setCoveragePaused(catalog.db, false, actor);
+  const versions = async (name: string) => {
+    if (name === "sharp") await setCoveragePaused(catalog.db, true, actor);
+    return { versions: ["1.0.0"], tags: { latest: "1.0.0" } };
+  };
+  expect(await watchReleases(catalog.db, matrixId, { versions })).toMatchObject({
+    paused: true,
+    added: 0,
+  });
+  expect((await coverageStatus(catalog.db)).targets).toHaveLength(0);
 });

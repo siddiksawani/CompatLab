@@ -35,23 +35,102 @@ export async function addCoverageTargets(
     if (!isExactVersion(target.version)) throw new TypeError("Coverage requires exact versions.");
   }
   return catalogTransaction(db, async (tx) => {
-    const matrix = await tx.execute(sql`SELECT id FROM matrices WHERE id=${matrixId} AND enabled`);
-    if (!matrix.rows.length) throw new TypeError("Coverage requires an enabled matrix.");
-    const added = await tx.execute(sql`
+    return enqueue(tx, matrixId, targets, actor);
+  });
+}
+
+async function enqueue(
+  tx: CatalogTransaction,
+  matrixId: string,
+  targets: z.infer<typeof targetSchema>[],
+  actor: AdminAction,
+) {
+  const matrix = await tx.execute(sql`SELECT id FROM matrices WHERE id=${matrixId} AND enabled`);
+  if (!matrix.rows.length) throw new TypeError("Coverage requires an enabled matrix.");
+  const added = await tx.execute(sql`
       INSERT INTO coverage_targets(package_name,version,matrix_id)
       SELECT name,version,${matrixId} FROM jsonb_to_recordset(${JSON.stringify(targets)}::jsonb) AS t(name text,version text)
       ON CONFLICT(package_name,version,matrix_id) DO NOTHING RETURNING id`);
-    const count = await tx.execute<{ count: number }>(
-      sql`SELECT count(*)::int AS count FROM coverage_targets WHERE state IN ('pending','submitted')`,
-    );
-    if ((count.rows[0]?.count ?? 0) > 200)
-      throw new TypeError("Coverage queue is limited to 200 pending or submitted targets.");
-    await tx.insert(auditEvents).values({
-      ...actor,
-      action: "coverage_targets_added",
-      details: { matrixId, added: added.rowCount ?? 0 },
+  const count = await tx.execute<{ count: number }>(
+    sql`SELECT count(*)::int AS count FROM coverage_targets WHERE state IN ('pending','submitted')`,
+  );
+  if ((count.rows[0]?.count ?? 0) > 200)
+    throw new TypeError("Coverage queue is limited to 200 pending or submitted targets.");
+  await tx.insert(auditEvents).values({
+    ...actor,
+    action: "coverage_targets_added",
+    details: { matrixId, added: added.rowCount ?? 0 },
+  });
+  return { added: added.rowCount ?? 0 };
+}
+
+// Reviewed here, never populated from user lookups or uploaded dependency lists.
+export const watchedPackages = [
+  "sharp",
+  "axios",
+  "jsdom",
+  "hono",
+  "fastify",
+  "zod",
+  "string-width",
+  "picomatch",
+  "supports-color",
+  "express",
+  "tslib",
+  "drizzle-orm",
+  "ansi-styles",
+  "strip-ansi",
+  "better-sqlite3",
+  "lodash",
+  "react",
+  "@grpc/grpc-js",
+  "preact",
+  "vue",
+  "openai",
+  "ai",
+  "@anthropic-ai/sdk",
+  "@modelcontextprotocol/sdk",
+] as const;
+
+async function canWatch(tx: CatalogTransaction, matrixId: string) {
+  const controls = await tx.execute(sql`
+   SELECT 1 FROM service_controls c JOIN matrices m ON m.id=${matrixId} AND m.enabled
+   WHERE c.singleton AND NOT c.coverage_paused AND NOT c.admission_paused
+     AND c.deployment_release IS NULL`);
+  return controls.rows.length === 1 && (await workerAdmissionAvailable(tx, matrixId));
+}
+
+export async function watchReleases(
+  db: CatalogDatabase,
+  rawMatrixId: string,
+  registry: Pick<RegistryClient, "versions"> = new RegistryClient(),
+) {
+  const matrixId = uuidSchema.parse(rawMatrixId);
+  const failed: string[] = [];
+  const targets: z.infer<typeof targetSchema>[] = [];
+  if (!(await catalogTransaction(db, (tx) => canWatch(tx, matrixId))))
+    return { paused: true, checked: 0, added: 0, failed };
+  for (const name of watchedPackages) {
+    try {
+      const { versions, tags } = await registry.versions(name, AbortSignal.timeout(5000));
+      const version = tags.latest;
+      if (!version || !isExactVersion(version) || !versions.includes(version))
+        throw new TypeError("No exact latest release.");
+      targets.push({ name, version });
+    } catch {
+      failed.push(name);
+    }
+  }
+  // Do not hold the catalog lock across registry I/O. Recheck maintenance before writing.
+  return catalogTransaction(db, async (tx) => {
+    const paused = !(await canWatch(tx, matrixId));
+    const checked = watchedPackages.length;
+    if (paused || !targets.length) return { paused, checked, added: 0, failed };
+    const { added } = await enqueue(tx, matrixId, targets, {
+      actor: "operator:release-watch",
+      reason: "Daily npm latest check for reviewed packages.",
     });
-    return { added: added.rowCount ?? 0 };
+    return { paused, checked, added, failed };
   });
 }
 

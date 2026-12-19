@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily CompatLab curated npm release check
+
+[Timer]
+OnCalendar=*-*-* 00:10:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
