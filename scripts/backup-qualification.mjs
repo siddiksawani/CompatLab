@@ -129,7 +129,7 @@ try {
     {
       revision: "restore_fixture",
       preparationProfile: "restore_fixture",
-      harnessRevision: "load_v2",
+      harnessRevision: "load_v3",
       planRevision: "explicit_exports_v1",
       policyRevision: "runtime_limits_v2",
       imageIds: [imageId],

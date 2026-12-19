@@ -71,7 +71,7 @@ try {
     {
       revision: "public_corpus_v1",
       preparationProfile: PREPARATION_PROFILE_REVISION,
-      harnessRevision: "load_v2",
+      harnessRevision: "load_v3",
       planRevision: "explicit_exports_v1",
       policyRevision: "runtime_limits_v2",
       imageIds,
@@ -84,7 +84,7 @@ try {
       platform: "linux_amd64_glibc",
       preparationProfiles: [PREPARATION_PROFILE_REVISION],
       imageDigests: images.map((image) => image.imageId),
-      harnessRevision: "load_v2",
+      harnessRevision: "load_v3",
       planRevision: "explicit_exports_v1",
       policyRevision: "runtime_limits_v2",
     },

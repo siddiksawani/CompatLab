@@ -60,7 +60,7 @@ try {
     {
       revision: "orchestration_v1",
       preparationProfile: PREPARATION_PROFILE_REVISION,
-      harnessRevision: "load_v2",
+      harnessRevision: "load_v3",
       planRevision: "explicit_exports_v1",
       policyRevision: "runtime_limits_v2",
       imageIds,
@@ -74,7 +74,7 @@ try {
       assertionRevision: "assertion_v1",
       preparationProfiles: [PREPARATION_PROFILE_REVISION],
       imageDigests: images.map((image) => image.imageId),
-      harnessRevision: "load_v2",
+      harnessRevision: "load_v3",
       planRevision: "explicit_exports_v1",
       policyRevision: "runtime_limits_v2",
     },

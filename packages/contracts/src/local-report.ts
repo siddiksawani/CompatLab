@@ -9,7 +9,7 @@ export const localReportSchema = z.strictObject({
   id: z.uuid(),
   createdAt: z.iso.datetime(),
   evidenceLevel: z.enum(["static_only", "smoke_tested"]),
-  harnessRevision: z.literal(PROBE_HARNESS_REVISION),
+  harnessRevision: z.enum(["load_v2", PROBE_HARNESS_REVISION]),
   policyRevision: z.literal(PROBE_POLICY_REVISION),
   artifact: z.strictObject({
     name: z.string().max(214),
@@ -52,7 +52,7 @@ export const reproductionInputsSchema = z.strictObject({
   artifact: localReportSchema.shape.artifact,
   snapshot: localReportSchema.shape.snapshot,
   images: runtimeMatrixSchema,
-  harnessRevision: z.literal(PROBE_HARNESS_REVISION),
+  harnessRevision: z.enum(["load_v2", PROBE_HARNESS_REVISION]),
   policyRevision: z.literal(PROBE_POLICY_REVISION),
 });
 export function parseReproductionInputs(value: unknown) {

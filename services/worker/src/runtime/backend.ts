@@ -27,6 +27,7 @@ import { readBoundedFile } from "../preparation/files.js";
 import { assertPreparationHost } from "../preparation/prepare.js";
 import { runtimeContainerArguments } from "./arguments.js";
 import { verifyRuntimeImages } from "./images.js";
+import { ProbeJournal } from "./journal.js";
 import { type RuntimeState, runtimeOutcome } from "./outcome.js";
 import { OutputVolume } from "./output.js";
 
@@ -146,15 +147,27 @@ async function runSession(
     await readableHarness(harness);
     output = await OutputVolume.create(join(directory, "output"));
     let progressAt = performance.now();
-    const readCheckpoint = async () => {
-      const value = parseProbeCheckpoint(
-        await readBoundedFile(
-          join(output?.path ?? "", "checkpoint.json"),
-          input.group === "root" ? 64 * 1024 : MAX_BATCH_BYTES,
-        ),
-        input,
-      );
+    const journal = !assertion && input.group === "subpaths" ? new ProbeJournal(input) : null;
+    const readCheckpoint = async (final = false) => {
+      const value = journal
+        ? journal.read(
+            await readBoundedFile(
+              join(output?.path ?? "", "checkpoint.jsonl"),
+              MAX_BATCH_BYTES,
+              !final,
+            ),
+            final,
+          )
+        : parseProbeCheckpoint(
+            await readBoundedFile(
+              join(output?.path ?? "", "checkpoint.json"),
+              input.group === "root" ? 64 * 1024 : MAX_BATCH_BYTES,
+            ),
+            input,
+          );
+      if (!value) return;
       if (
+        !journal &&
         checkpoint &&
         (value.observations.length < checkpoint.observations.length ||
           checkpoint.observations.some(
@@ -221,7 +234,7 @@ async function runSession(
     removed = true;
     let finalValid = false;
     try {
-      await readCheckpoint();
+      await readCheckpoint(true);
       finalValid = true;
     } catch {}
     const filesystem = await statfs(output.path);

@@ -140,6 +140,8 @@ export async function reproduceReport(
   const report = parseReproductionInputs(
     parseBoundedJson(await readBoundedFile(resolve(file), MAX_REPORT_BYTES), MAX_REPORT_BYTES),
   );
+  if (report.harnessRevision !== PROBE_HARNESS_REVISION)
+    throw new TypeError("Use a matching CompatLab release to reproduce this harness revision.");
   const state = await localState(options.stateDirectory);
   const supervisor = await ExecutionSupervisor.open(state);
   try {

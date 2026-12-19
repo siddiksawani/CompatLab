@@ -68,7 +68,7 @@ async function createWorker() {
       platform: "linux_amd64_glibc",
       preparationProfiles: [PREPARATION_PROFILE_REVISION],
       imageDigests: [0, 1, 2, 3].map((index) => image(index).imageId),
-      harnessRevision: "load_v2",
+      harnessRevision: "load_v3",
       planRevision: "explicit_exports_v1",
       policyRevision: "runtime_limits_v2",
     },

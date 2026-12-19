@@ -84,6 +84,34 @@ describe("private control transport", () => {
     ])
       expect(() => new ControlClient(url, `clw_${"a".repeat(43)}`)).toThrow();
   });
+  it("reuses private connections and never replays a dropped claim", async () => {
+    let connections = 0,
+      requests = 0;
+    const server = createServer((request, response) => {
+      request.resume();
+      if (++requests === 3) request.socket.destroy();
+      else response.end("{}");
+    });
+    server.on("connection", () => connections++);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const client = new ControlClient(
+      `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      `clw_${"a".repeat(43)}`,
+    );
+    try {
+      const claim = () => client.post("/v1/jobs/claim", {});
+      await claim();
+      await claim();
+      expect(connections).toBe(1);
+      await expect(claim()).rejects.toThrow();
+      expect(requests).toBe(3);
+      await claim();
+      expect(connections).toBe(2);
+    } finally {
+      client.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
   it("never follows redirects with a worker bearer token", async () => {
     let requests = 0;
     const server = createServer((_request, response) => {

@@ -1,5 +1,5 @@
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { Agent as HttpAgent, request as httpRequest } from "node:http";
+import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { parseBoundedJson } from "@compatlab/contracts";
 
@@ -10,6 +10,7 @@ export class ControlError extends Error {
   }
 }
 export class ControlClient {
+  private readonly agent: HttpAgent | HttpsAgent;
   private readonly url: URL;
   constructor(
     address: string,
@@ -29,6 +30,11 @@ export class ControlClient {
       !/^clw_[A-Za-z0-9_-]{43}$/.test(token)
     )
       throw new TypeError("Use a private IPv4 control origin and a valid worker token.");
+    const Agent = this.url.protocol === "https:" ? HttpsAgent : HttpAgent;
+    this.agent = new Agent({ keepAlive: true, maxSockets: 8, maxFreeSockets: 3, timeout: 4000 });
+  }
+  close() {
+    this.agent.destroy();
   }
   async post(path: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
     if (
@@ -44,7 +50,7 @@ export class ControlClient {
         new URL(path, this.url),
         {
           method: "POST",
-          agent: false,
+          agent: this.agent,
           signal: combined,
           headers: {
             authorization: `Bearer ${this.token}`,

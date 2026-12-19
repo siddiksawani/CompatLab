@@ -47,7 +47,7 @@ const owner = await registerWorker(
     assertionRevision: "assertion_v1",
     preparationProfiles: [PREPARATION_PROFILE_REVISION],
     imageDigests: [0, 1, 2, 3].map((index) => image(index).imageId),
-    harnessRevision: "load_v2",
+    harnessRevision: "load_v3",
     planRevision: "explicit_exports_v1",
     policyRevision: "runtime_limits_v2",
   },

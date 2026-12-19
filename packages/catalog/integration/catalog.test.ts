@@ -210,7 +210,7 @@ describe("catalog policy and historical reports", () => {
         package: fixture.source.name,
         artifact: fixture.preparation.artifactId,
         image: selection.imageIds[0] ?? "",
-        harness: "load_v2",
+        harness: "load_v3",
         probe: "explicit_exports_v1",
       };
       const subject = subjects[scope];
