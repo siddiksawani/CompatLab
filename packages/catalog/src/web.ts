@@ -7,6 +7,7 @@ export {
   createBrowserActivityApi,
   type ProjectAction,
 } from "./public/browser-activity.js";
+export { INDEXNOW_KEY, INDEXNOW_KEY_PATH } from "./public/indexnow-key.js";
 export { publicConfigSchema } from "./public/security.js";
 export {
   type EvidenceUsage,
