@@ -1,0 +1,13 @@
+[Unit]
+Description=CompatLab IndexNow submission
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/compatlab/current
+ExecStart=/usr/bin/python3 infra/indexnow.py
+TimeoutStartSec=240
+UMask=0077
+StandardOutput=journal
+StandardError=journal

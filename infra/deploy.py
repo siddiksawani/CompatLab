@@ -116,6 +116,7 @@ def install_units(directory, role):
         "compatlab-stack.service", "compatlab-backup.service", "compatlab-backup.timer",
         "compatlab-backup-retry.service", "compatlab-backup-retry.timer",
         "compatlab-health.service", "compatlab-health.timer",
+        "compatlab-indexnow.service", "compatlab-indexnow.timer",
         "compatlab-cloudflare-check.service", "compatlab-cloudflare-check.timer",
     ]
     for name in units:

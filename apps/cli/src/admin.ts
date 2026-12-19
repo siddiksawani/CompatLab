@@ -12,6 +12,7 @@ import {
   cancelScan,
   coverageStatus,
   evidenceUsage,
+  INDEXNOW_DEFAULT_ORIGIN,
   invalidateReport,
   lookupDemand,
   migrateCatalog,
@@ -26,6 +27,7 @@ import {
   retireWorker,
   retryInfrastructure,
   revokeBlock,
+  runIndexNow,
   schema,
   setAdmissionPaused,
   setCoveragePaused,
@@ -40,6 +42,7 @@ import { z } from "zod";
 
 export const adminUsage = `Usage: compatlab admin status | migrate | retention
        compatlab admin lookup-demand | evidence-usage | browser-activity | coverage-status
+       compatlab admin indexnow [--full] [--dry-run] [--state PATH] [--origin URL]
        compatlab admin coverage-add MATRIX_UUID targets.json
        compatlab admin coverage-pause | coverage-resume
        compatlab admin coverage-skip TARGET_UUID
@@ -60,8 +63,10 @@ Mutations require --reason TEXT. Database commands read ADMIN_DATABASE_URL_FILE,
 a private operator-owned credential file available only through SSH or a local operator shell.
 Worker registration prints its one-time token; save the output privately.
 Cancellation during preparation cancels all scans sharing that unfinished preparation.
+IndexNow reads public sitemaps, submits new or changed URLs and stores its state file without database access.
 `;
 const counts: Record<string, number> = {
+  indexnow: 0,
   "lookup-demand": 0,
   "evidence-usage": 0,
   "browser-activity": 0,
@@ -102,15 +107,19 @@ const counts: Record<string, number> = {
   "worker-retire": 1,
   "remove-logs": 1,
 };
+const defaultIndexNowState = "/var/lib/compatlab-deploy/indexnow-urls.json";
+type AdminIO = { stdout(text: string): void; stderr(text: string): void };
 export async function runAdmin(
   args: readonly string[],
-  io: { stdout(text: string): void; stderr(text: string): void },
+  io: AdminIO,
+  operations: { indexnow?: typeof runIndexNow } = {},
 ) {
   if (args.length === 1 && args[0] === "--help") {
     io.stdout(adminUsage);
     return 0;
   }
   let command: string, positionals: string[], reason: string;
+  const indexnow: { full?: boolean; dryRun?: boolean; state?: string; origin?: string } = {};
   try {
     const parsed = parseArgs({
       args: [...args],
@@ -120,17 +129,30 @@ export async function runAdmin(
         reason: { type: "string" },
         json: { type: "boolean" },
         "confirm-host-destroyed": { type: "boolean" },
+        full: { type: "boolean" },
+        "dry-run": { type: "boolean" },
+        state: { type: "string" },
+        origin: { type: "string" },
       },
     });
     command = parsed.positionals[0] ?? "";
     positionals = parsed.positionals.slice(1);
     if ((command === "worker-retire") !== !!parsed.values["confirm-host-destroyed"])
       throw new TypeError();
+    if (
+      command !== "indexnow" &&
+      (["full", "dry-run", "state", "origin"] as const).some(
+        (key) => parsed.values[key] !== undefined,
+      )
+    )
+      throw new TypeError();
+    if (parsed.values.state !== undefined && !parsed.values.state.trim()) throw new TypeError();
     if (!Object.hasOwn(counts, command) || counts[command] !== positionals.length)
       throw new TypeError();
     reason = [
       "status",
       "host-status",
+      "indexnow",
       "lookup-demand",
       "evidence-usage",
       "browser-activity",
@@ -138,6 +160,12 @@ export async function runAdmin(
     ].includes(command)
       ? "Read-only operator inspection."
       : z.string().trim().min(1).max(1024).parse(parsed.values.reason);
+    if (command === "indexnow") {
+      if (parsed.values.full !== undefined) indexnow.full = parsed.values.full;
+      if (parsed.values["dry-run"] !== undefined) indexnow.dryRun = parsed.values["dry-run"];
+      if (parsed.values.state !== undefined) indexnow.state = parsed.values.state;
+      if (parsed.values.origin !== undefined) indexnow.origin = parsed.values.origin;
+    }
   } catch {
     io.stderr(adminUsage);
     return 2;
@@ -151,6 +179,21 @@ export async function runAdmin(
         `${JSON.stringify({ schemaVersion: 1, availableBytes: String(disk.bavail * disk.bsize), totalBytes: String(disk.blocks * disk.bsize), freeInodes: String(disk.ffree) })}\n`,
       );
       return disk.bavail * disk.bsize < 4n * 1024n ** 3n ? 1 : 0;
+    }
+    if (command === "indexnow") {
+      try {
+        const result = await (operations.indexnow ?? runIndexNow)({
+          statePath: indexnow.state ?? defaultIndexNowState,
+          origin: indexnow.origin ?? process.env.PUBLIC_ORIGIN ?? INDEXNOW_DEFAULT_ORIGIN,
+          ...(indexnow.full !== undefined ? { full: indexnow.full } : {}),
+          ...(indexnow.dryRun !== undefined ? { dryRun: indexnow.dryRun } : {}),
+        });
+        io.stdout(`${JSON.stringify(result, null, 2)}\n`);
+        return 0;
+      } catch (error) {
+        io.stderr(`${error instanceof Error ? error.message : "IndexNow submission failed."}\n`);
+        return 3;
+      }
     }
     const credential = process.env.ADMIN_DATABASE_URL_FILE;
     if (!credential) throw new TypeError("ADMIN_DATABASE_URL_FILE is required.");

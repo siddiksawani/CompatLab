@@ -67,6 +67,7 @@ Set `ADMIN_DATABASE_URL_FILE=/etc/compatlab/operator-url` in an SSH operator she
 | Correct | `invalidate REPORT_UUID` records a reason and prevents cache reuse; `reclassify SCAN_UUID` creates a classifier revision without changing observations |
 | Remove logs | `remove-logs SCAN_UUID` removes retained logs for a terminal scan and audits the request; structured observations and the original classification remain |
 | Retain | `retention` removes expired data in bounded batches of 1,000 rows per category; the control process runs it automatically every minute |
+| Notify | `indexnow [--full] [--dry-run] [--state PATH] [--origin URL]` reads public sitemaps and submits new or `lastmod`-changed URLs to IndexNow without a database credential. `compatlab-indexnow.timer` runs it daily; see [search discovery](search-discovery.md#indexnow-notifications) |
 
 Audit entries cannot be edited or deleted within 180 days, including by routine operator credentials. Operators cannot backdate audit inserts or forge reserved database-mutation events. Apply a package block when reviewing recurring abuse. Never relabel infrastructure failures as package incompatibility to clear an incident.
 

@@ -147,7 +147,7 @@ Cloudflare's Browser Integrity Check rejected ordinary Python API clients with e
 
 ```text
 (http.host eq "compatlab.me" and http.request.method in {"GET" "HEAD"} and (
-  http.request.uri.path in {"/" "/api" "/index.md" "/packages" "/methodology" "/articles" "/openapi.json" "/.well-known/api-catalog" "/robots.txt" "/sitemap.xml"}
+  http.request.uri.path in {"/" "/api" "/index.md" "/packages" "/methodology" "/articles" "/openapi.json" "/.well-known/api-catalog" "/robots.txt" "/sitemap.xml" "/0ba91087467198bf144a5849a65b0f17.txt"}
   or starts_with(http.request.uri.path, "/api/v1/")
   or starts_with(http.request.uri.path, "/reports/")
   or starts_with(http.request.uri.path, "/articles/")
@@ -157,13 +157,13 @@ Cloudflare's Browser Integrity Check rejected ordinary Python API clients with e
 
 Other skip components stay unchecked. Account/authentication/maintainer routes and every POST are outside the expression; existing WAF rules, application admission limits, origin isolation and training preferences still apply. Review new public paths explicitly instead of broadening the exception to the whole domain. This dashboard setting is separate from application releases.
 
-After changing it, compare the default `Python-urllib/3.9` user agent with an identified API reader. Check `/api/v1/packages?name=express&version=5.2.1`, `/openapi.json`, a retained report with `Accept: text/markdown`, and report HEAD requests. The October 9 check changed those public reads from 403 to 200; the same Python client's `/account` GET and an empty `/api/v1/scans` POST remained 403. Use invalid scan input for this check so verification cannot enqueue work. Also verify an HTML report retains its cache/variant headers. To roll back, disable this one custom rule; no origin or application change is needed.
+After changing it, compare the default `Python-urllib/3.9` user agent with an identified API reader. Check `/api/v1/packages?name=express&version=5.2.1`, `/openapi.json`, a retained report with `Accept: text/markdown`, report HEAD requests and `/0ba91087467198bf144a5849a65b0f17.txt`. The October 9 check changed those public reads from 403 to 200; the same Python client's `/account` GET and an empty `/api/v1/scans` POST remained 403. Use invalid scan input for this check so verification cannot enqueue work. Also verify an HTML report retains its cache/variant headers. To roll back, disable this one custom rule; no origin or application change is needed.
 
 See Cloudflare's [Browser Integrity Check](https://developers.cloudflare.com/waf/tools/browser-integrity-check/) and [scoped skip-rule guidance](https://developers.cloudflare.com/waf/custom-rules/skip/).
 
 ## Monitoring and persistence
 
-`compatlab-health.timer` checks local website/database health, the selected matrix's worker guard, queue age, infrastructure failures, backup capture age, VPS/VM disk space, deployment failures and the Cloudflare range check. It emails on state changes and daily while a problem persists. Subjects name the
+`compatlab-health.timer` checks local website/database health, the selected matrix's worker guard, queue age, infrastructure failures, backup capture age, VPS/VM disk space, deployment failures and the Cloudflare range check. It emails on state changes and daily while a problem persists. `compatlab-indexnow.timer` submits new or `lastmod`-changed public sitemap URLs to IndexNow daily and keeps its diff state under `/var/lib/compatlab-deploy`; inspect `journalctl -u compatlab-indexnow` for failures, which do not send email. See [search discovery](search-discovery.md#indexnow-notifications). Subjects name the
 affected components, and recovery lists what resolved alongside any remaining
 issues. Backup/storage notifications explicitly distinguish themselves from
 website availability. Capacity warnings use sustained recovery as described above;
