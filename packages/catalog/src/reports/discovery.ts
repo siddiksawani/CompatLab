@@ -194,17 +194,7 @@ export async function discoverCompatibility(
           'outcome',cell->'outcome','coverage',cell->'coverage') ORDER BY position)
           FROM jsonb_array_elements(payload->'cells') WITH ORDINALITY AS entries(cell,position))
       ) AS preview
-    FROM package_versions v JOIN packages p ON p.id=v.package_id
-    CROSS JOIN LATERAL (
-      SELECT r.id,r.payload,m.id=${matrixId} AS "matchesCurrentMatrix"
-      FROM preparations prep JOIN scans s ON s.preparation_id=prep.id
-      JOIN matrices m ON m.id=s.matrix_id JOIN reports r ON r.scan_id=s.id
-      WHERE prep.artifact_id=v.id AND ${selectionAllowed}
-        AND s.state IN ('completed','inconclusive') AND s.assertion_revision_id IS NULL
-        AND r.classifier_revision=${CLASSIFIER_REVISION}
-        AND r.invalidated_at IS NULL AND r.replaced_by IS NULL
-      ORDER BY (m.id=${matrixId}) DESC,s.requested_at DESC,s.id,r.created_at DESC,r.id LIMIT 1
-    ) chosen
+    ${selectedVersions(matrixId)}
     WHERE ${after ? sql`v.id>${after}::uuid AND EXISTS (SELECT 1 FROM package_versions cursor WHERE cursor.id=${after}::uuid)` : sql`true`}
       ${
         failureRuntime
@@ -226,5 +216,58 @@ export async function discoverCompatibility(
   return {
     entries,
     next: result.rows.length > limit ? (entries.at(-1)?.artifactId ?? null) : null,
+  };
+}
+
+function selectedVersions(matrixId: string) {
+  return sql`    FROM package_versions v JOIN packages p ON p.id=v.package_id
+    CROSS JOIN LATERAL (
+      SELECT r.id,r.payload,m.id=${matrixId} AS "matchesCurrentMatrix"
+      FROM preparations prep JOIN scans s ON s.preparation_id=prep.id
+      JOIN matrices m ON m.id=s.matrix_id JOIN reports r ON r.scan_id=s.id
+      WHERE prep.artifact_id=v.id AND ${selectionAllowed}
+        AND s.state IN ('completed','inconclusive') AND s.assertion_revision_id IS NULL
+        AND r.classifier_revision=${CLASSIFIER_REVISION}
+        AND r.invalidated_at IS NULL AND r.replaced_by IS NULL
+      ORDER BY (m.id=${matrixId}) DESC,s.requested_at DESC,s.id,r.created_at DESC,r.id LIMIT 1
+    ) chosen
+`;
+}
+
+const projectPreview = previewSchema.extend({
+  cells: z
+    .array(
+      reportCellSchema
+        .pick({ profileId: true, mode: true, outcome: true })
+        .extend({ group: z.literal("root") }),
+    )
+    .min(1)
+    .max(64),
+});
+
+export async function discoverProjectCatalog(db: CatalogReader, matrixId: string) {
+  z.uuid().parse(matrixId);
+  const limit = 240;
+  const result = await db.execute<{ matchesCurrentMatrix: boolean; preview: unknown }>(sql`
+    SELECT v.id AS "artifactId",chosen."matchesCurrentMatrix",
+      jsonb_build_object(
+        'id',chosen.id,'artifact',jsonb_build_object('name',p.name,'version',v.version),
+        'observedAt',parts."observedAt",'matrix',parts."matrix",
+        'outcome',parts."outcome",'coverageComplete',parts."coverageComplete",
+        'preparation',jsonb_build_object('outcome',parts."preparation"->'outcome'),
+        'cells',(SELECT jsonb_agg(jsonb_build_object(
+          'profileId',cell->'profileId','group',cell->'group','mode',cell->'mode',
+          'outcome',cell->'outcome') ORDER BY position)
+          FROM jsonb_array_elements(parts."cells") WITH ORDINALITY AS entries(cell,position) WHERE cell->>'group'='root')
+      ) AS preview
+    ${selectedVersions(matrixId)}
+    CROSS JOIN LATERAL jsonb_to_record(payload) as parts("observedAt" jsonb,matrix jsonb,outcome jsonb,"coverageComplete" jsonb,preparation jsonb,cells jsonb)
+    ORDER BY v.id LIMIT ${limit + 1}`);
+  return {
+    entries: result.rows.slice(0, limit).map((row) => ({
+      matchesCurrentMatrix: z.boolean().parse(row.matchesCurrentMatrix),
+      report: projectPreview.parse(row.preview),
+    })),
+    limited: result.rows.length > limit,
   };
 }

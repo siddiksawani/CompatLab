@@ -2,6 +2,7 @@ import "server-only";
 import {
   discoverCompatibility,
   discoverPackageVersions,
+  discoverProjectCatalog,
   discoverRecentReports,
   discoverReportPreviews,
   discoverReports,
@@ -92,4 +93,15 @@ export function escapeXml(value: string) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
+}
+
+export async function projectSummaries() {
+  if (pending >= 2) throw new Error("Discovery is busy.");
+  pending++;
+  try {
+    const { catalog, config } = webRuntime();
+    return await discoverProjectCatalog(catalog.db, config.matrixId);
+  } finally {
+    pending--;
+  }
 }
