@@ -331,3 +331,22 @@ worker and storage alerts. Unobserved, ambiguous and repeated faults need
 manual diagnosis. Check the reconciled heartbeat, guard, a real scan and a
 fresh backup after recovery. This cannot provide dedicated storage or prevent
 other workloads filling the filesystem.
+
+### Curated release watch
+
+The VPS runs `compatlab-release-watch.timer` daily at 00:10 UTC with up to ten minutes of jitter.
+The reviewed list of 24 package names lives in `watchedPackages` in `packages/catalog/src/coverage.ts`.
+The operator reads the active web matrix, resolves npm latest tags sequentially with five-second
+deadlines, and submits exact, published versions through the existing curated queue. The watch
+never uses search terms, project files or maintainer accounts. It follows the tag at poll time
+and can miss intermediate releases. A new matrix can enqueue the same version again.
+
+The watch skips paused coverage, paused admission, deployment and unavailable workers. It never
+resumes coverage. To suspend scheduled checks alone, stop and mask the timer. To stop new curated
+admission use `sudo compatlab-admin coverage-pause --reason 'Operator maintenance'`.
+Check `sudo systemctl list-timers compatlab-release-watch.timer` and
+`sudo journalctl -u compatlab-release-watch -n 20`. A partial metadata failure lists affected
+package names and fails the service after queuing valid targets. Run
+`sudo systemctl start compatlab-release-watch.service` to repeat the check after recovery.
+The unique package/version/matrix key suppresses duplicates even on repeated runs. Inspect
+blocked or failed targets through coverage-status. The watch never retries terminal scans.

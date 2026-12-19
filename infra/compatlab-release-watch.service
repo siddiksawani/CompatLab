@@ -1,0 +1,18 @@
+[Unit]
+Description=Check reviewed npm package releases for CompatLab
+After=docker.service network-online.target compatlab-stack.service
+Wants=network-online.target
+ConditionPathExists=/opt/compatlab/current/infra/watch-releases.mjs
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/compatlab/current
+ExecStart=/opt/compatlab-node/bin/node infra/watch-releases.mjs
+TimeoutStartSec=180
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
