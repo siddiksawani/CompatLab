@@ -64,6 +64,7 @@ beforeEach(async () => {
 });
 async function execution(
   settings: {
+    onQueued?: () => void;
     name?: string;
     matrixId?: string;
     manifest?: Record<string, unknown>;
@@ -99,31 +100,41 @@ async function execution(
       version: source.version,
       ...settings.manifest,
     });
-  await submitJobResult(catalog.db, owner.token, {
-    sessionId,
-    jobId: job.jobId,
-    attemptToken: job.attemptToken,
-    result: settings.failure
-      ? {
-          kind: "failure",
-          origin: "preparation",
-          classification: settings.failure,
-          message: "Authored prerequisite failure.",
-        }
-      : result,
-  });
+  await submitJobResult(
+    catalog.db,
+    owner.token,
+    {
+      sessionId,
+      jobId: job.jobId,
+      attemptToken: job.attemptToken,
+      result: settings.failure
+        ? {
+            kind: "failure",
+            origin: "preparation",
+            classification: settings.failure,
+            message: "Authored prerequisite failure.",
+          }
+        : result,
+    },
+    settings.onQueued,
+  );
   for (;;) {
     const run = await claimJob(catalog.db, owner.token, { sessionId });
     if (!run) break;
     if (run.kind !== "run") throw new Error("Unexpected fixture job.");
     const evidence = runEvidence(run);
     settings.mutate?.(run, evidence);
-    await submitJobResult(catalog.db, owner.token, {
-      sessionId,
-      jobId: run.jobId,
-      attemptToken: run.attemptToken,
-      result: { kind: "run", evidence },
-    });
+    await submitJobResult(
+      catalog.db,
+      owner.token,
+      {
+        sessionId,
+        jobId: run.jobId,
+        attemptToken: run.attemptToken,
+        result: { kind: "run", evidence },
+      },
+      settings.onQueued,
+    );
   }
   return { scan, source, result };
 }
@@ -136,6 +147,17 @@ async function aggregate(scanId: string) {
   return envelope;
 }
 describe("immutable report classification", () => {
+  it("wakes once after the last result commits and exposes the queued report immediately", async () => {
+    const drains: ReturnType<typeof aggregatePendingReports>[] = [];
+    const { scan } = await execution({
+      onQueued: () => {
+        drains.push(aggregatePendingReports(catalog.db));
+      },
+    });
+    expect(await Promise.all(drains)).toEqual([{ completed: 1, failed: 0 }]);
+    expect((await scanProgress(catalog.db, scan.scanId))?.reportId).toBeTruthy();
+    expect(await aggregatePendingReports(catalog.db)).toEqual({ completed: 0, failed: 0 });
+  });
   it("uses retained preparation metadata to explain optional peers without changing raw observations", async () => {
     const { scan } = await execution({
       manifest: {

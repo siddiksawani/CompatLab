@@ -15,7 +15,7 @@ import {
 import { parseBoundedJson, workerInventorySchema } from "@compatlab/contracts";
 
 const bodyLimit = 32 * 1024 ** 2;
-export function createControlServer(db: CatalogDatabase) {
+export function createControlServer(db: CatalogDatabase, onQueued?: () => void) {
   let inFlight = 0;
   const server = createServer(
     { maxHeaderSize: 8192, requestTimeout: 15_000, headersTimeout: 5000, keepAliveTimeout: 5000 },
@@ -105,7 +105,7 @@ export function createControlServer(db: CatalogDatabase) {
           result = await renewJob(db, token, body);
           break;
         case "/v1/jobs/results":
-          result = await submitJobResult(db, token, body);
+          result = await submitJobResult(db, token, body, onQueued);
           break;
         case "/v1/jobs/abandon":
           result = await abandonAttempt(db, token, body);

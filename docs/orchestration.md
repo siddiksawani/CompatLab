@@ -70,3 +70,7 @@ The test-only PostgreSQL service may run on a disposable qualification host. Pro
 Migration 0002 expands the existing schema. Historical reports remain readable. Older preparation records without installed-manifest/local-snapshot metadata are not eligible for new remote work; they are never silently relabeled as fresh snapshots. Legacy active jobs receive fenced session identifiers and require confirmed cleanup. A database constraint requires a session for every leased/running job.
 
 References: [PostgreSQL row locking](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE), [Node HTTP limits](https://nodejs.org/docs/latest-v24.x/api/http.html).
+
+### Report readiness
+
+After a result transaction queues aggregation and commits, the control process wakes a single local aggregation loop. Simultaneous notifications share a pass. A notification arriving while the loop is reading or persisting jobs requests another pass. Acknowledgement of the worker result does not wait for report generation. The five-second reconciliation loop still recovers missed work and respects the existing retry backoff. Shutdown waits for the current drain before closing PostgreSQL.
