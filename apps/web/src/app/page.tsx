@@ -11,6 +11,7 @@ import {
   novemberStudyArticle,
 } from "../content/articles";
 import loadingStudy from "../content/npm-loading-study-2026-11.json";
+import { guides } from "../content/troubleshooting";
 import { exampleReports, recentReports } from "../server/discovery";
 import { pageMetadata, publicOrigin } from "../server/metadata";
 import { publicRead } from "../server/runtime";
@@ -64,20 +65,20 @@ export default async function Home({
       </script>
       <section className="hero">
         <div className="hero-search">
-          <h1>
-            {loadingStudy.totals.allImportPass} of {loadingStudy.packages.length} npm packages
-            imported on Node.js, Bun and Deno
-          </h1>
+          <h1>Will your npm dependencies load on Node.js, Bun and Deno?</h1>
           <p className="lede">
-            The study measured root imports on four pinned runtime versions. Search for an exact npm
-            version to compare its import and require results.
+            Compare the versions in your lockfile with recorded import and require tests. See which
+            packages loaded, where they failed and what still needs testing in your app.
           </p>
-          <Search initialQuery={query} initialPackages={packages} initialError={error} />
           <p>
             <a className="button" href="/scan">
               Check a package.json or lockfile
             </a>
           </p>
+          <p className="fine">
+            Your file stays in this tab. You can also look up one package below.
+          </p>
+          <Search initialQuery={query} initialPackages={packages} initialError={error} />
           <div className="hero-links">
             <a className="text-link" href={novemberStudyArticle.path}>
               {novemberStudyArticle.title}
@@ -134,13 +135,24 @@ export default async function Home({
           </ul>
         </section>
       )}
+      <section className="page article-callout" aria-labelledby="guides-title">
+        <h2 id="guides-title">Troubleshoot a package</h2>
+        <ul>
+          {guides.map((guide) => (
+            <li key={guide.name}>
+              <a href={guide.path}>{guide.title}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="page article-callout" aria-labelledby="article-title">
         <h2 id="article-title">
           <a href={compatibilityArticle.path}>{compatibilityArticle.title}</a>
         </h2>
         <p>
-          Express loads, Preact needs a peer for two subpaths, and Zod’s wildcard exports leave a
-          coverage gap. Read the results and what they mean for your application.
+          In our loading study, {loadingStudy.totals.allImportPass} of{" "}
+          {loadingStudy.packages.length} npm packages imported on all four runtime profiles. Check
+          the individual paths and optional peers your project uses.
         </p>
       </section>
       <section className="page article-callout" aria-labelledby="migration-article-title">

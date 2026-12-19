@@ -1,3 +1,4 @@
+import { guides } from "./troubleshooting";
 export const compatibilityArticle = {
   path: "/articles/npm-package-compatibility-node-bun-deno",
   title: "Do npm packages work on Node.js, Bun and Deno? We built a tool to find out",
@@ -47,6 +48,7 @@ export const behaviorStudyArticle = {
 } as const;
 
 export const articles = [
+  ...guides,
   behaviorStudyArticle,
   novemberStudyArticle,
   migrationArticle,

@@ -1,4 +1,5 @@
 import { behaviorStudyArticle, mcpArticle, migrationArticle } from "../../content/articles";
+import { guides } from "../../content/troubleshooting";
 import { contentSignal, discoveryLinks } from "../../server/content-discovery";
 import { publicOrigin } from "../../server/metadata";
 
@@ -21,6 +22,7 @@ export function GET() {
       `- [Observed runtime loading failures](${origin}/npm/compatibility/failures): Recorded package failures with Node.js, Bun and Deno filters, excluding missing optional peers and service errors alone. These observations do not establish a runtime bug or failure in every environment.`,
       `- [Search and recent evidence](${origin}/index.md): Markdown entry point with existing report links.`,
       `- [API and MCP guide](${origin}/api): Exact-version lookup, status semantics, connection URL and limits.`,
+      ...guides.map((guide) => `- [${guide.title}](${origin}${guide.path})`),
       `- [MCP setup and agent usage guide](${origin}${mcpArticle.path}): Claude Code, Cursor and Codex setup, tool calls, real package examples and citation instructions.`,
       `- [Node.js to Bun or Deno dependency checklist](${origin}${migrationArticle.path}): Exact-version loading evidence and follow-up application tests for Axios, Zod, Sharp and gRPC.`,
       `- [OpenAPI](${origin}/openapi.json): Anonymous read API contracts.`,
