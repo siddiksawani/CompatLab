@@ -1,3 +1,4 @@
+import { guides } from "../content/troubleshooting";
 import { versionPageAnswer } from "../server/compatibility-copy";
 import type { packageOverview } from "../server/package-evidence";
 import { recordPageUsage } from "../server/usage";
@@ -47,6 +48,7 @@ export async function PackageOverview({ overview }: { overview: Overview }) {
   const { summary, versions, available } = overview;
   const { name, version } = summary.artifact;
   await recordPageUsage("package_page", available.matchesCurrentMatrix ? "current" : "earlier");
+  const guide = guides.find((item) => item.name === name);
   const peerNames = [...new Set(summary.missingOptionalPeers.map((peer) => peer.name))];
   return (
     <section className="page report">
@@ -126,6 +128,11 @@ export async function PackageOverview({ overview }: { overview: Overview }) {
       </section>
       <section className="report-section">
         <h2>Check your project</h2>
+        {guide && (
+          <p>
+            <a href={guide.path}>{guide.title}</a>
+          </p>
+        )}
         {migrationChecks.has(name) && <p>{migrationChecks.get(name)}</p>}
         <p>
           Match the exact version of {name} in your lockfile, then test the import path and runtime

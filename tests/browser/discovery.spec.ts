@@ -155,7 +155,7 @@ test("publishes canonical pages and excludes query and operational surfaces", as
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title);
   await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute("content", title);
   await expect(page.locator(".hero h1")).toHaveText(
-    "97 of 100 npm packages imported on Node.js, Bun and Deno",
+    "Will your npm dependencies load on Node.js, Bun and Deno?",
   );
   const initialHtml = await (await request.get("/")).text();
   const structuredData = initialHtml.match(

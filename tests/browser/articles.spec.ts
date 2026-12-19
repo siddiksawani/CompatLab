@@ -269,3 +269,27 @@ test("article navigation and result tables fit phone and desktop layouts", async
     await expect(region).toBeFocused();
   }
 });
+
+test("troubleshooting guides connect the home page, evidence, and local checker", async ({
+  page,
+  request,
+}) => {
+  const sitemap = await (await request.get("/sitemaps/pages.xml")).text();
+  await page.goto("/");
+  const links = await page
+    .locator('[aria-labelledby="guides-title"] a')
+    .evaluateAll((items) => items.map((item) => item.getAttribute("href")));
+  expect(links).toHaveLength(4);
+  for (const path of links) {
+    if (!path) throw new Error("Missing guide link");
+    expect(sitemap).toContain(`${path}</loc>`);
+    await page.goto(path);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", page.url());
+    await expect(page.locator("article pre")).toBeVisible();
+    await expect(page.locator('article a[href^="/reports/"]')).toHaveCount(1);
+    await expect(page.locator('article a[href="/scan"]')).toHaveCount(1);
+    await page.setViewportSize({ width: 375, height: 900 });
+    await expectResponsiveLayout(page);
+  }
+  expect((await request.get("/articles/not-a-guide")).status()).toBe(404);
+});
