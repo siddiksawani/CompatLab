@@ -22,7 +22,7 @@ export async function advanceScan(
   tx: CatalogTransaction,
   scanId: string,
   now: Date,
-): Promise<void> {
+): Promise<"aggregation" | undefined> {
   const [row] = await tx
     .select({ scan: scans, preparation: preparations })
     .from(scans)
@@ -167,7 +167,7 @@ export async function advanceScan(
           },
         })
         .onConflictDoNothing();
-      return;
+      return "aggregation";
     }
     await tx
       .update(scans)
@@ -234,6 +234,7 @@ export async function advanceScan(
     .set({ state: "aggregating", progressRevision: sql`${scans.progressRevision}+1` })
     .where(eq(scans.id, scan.id));
   await tx.insert(jobs).values({ kind: "aggregation", scanId: scan.id }).onConflictDoNothing();
+  return "aggregation";
 }
 async function finishQueued(tx: CatalogTransaction, scanId: string, classification: string) {
   await tx

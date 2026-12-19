@@ -10,6 +10,7 @@ import {
   reconcileCatalog,
   reportControlError,
 } from "@compatlab/catalog";
+import { aggregationScheduler } from "./aggregation.js";
 import { createControlServer } from "./server.js";
 
 const address = process.env.CONTROL_BIND_ADDRESS;
@@ -40,7 +41,13 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw new Error("Invalid control port.");
 const catalog = openCatalog(databaseUrl);
 initializeTelemetry();
-const server = createControlServer(catalog.db);
+const aggregation = aggregationScheduler(
+  () => aggregatePendingReports(catalog.db),
+  () => reportControlError("aggregation_failed"),
+);
+const server = createControlServer(catalog.db, () => {
+  void aggregation.wake();
+});
 let stopping = false;
 let timer: NodeJS.Timeout | undefined;
 let maintenance: Promise<void> = Promise.resolve();
@@ -51,8 +58,7 @@ function schedule() {
   timer = setTimeout(() => {
     maintenance = reconcileCatalog(catalog.db)
       .then(async () => {
-        const result = await aggregatePendingReports(catalog.db);
-        if (result.failed) reportControlError("aggregation_failed");
+        await aggregation.wake();
         if (!coverage && Date.now() - lastCoverage > 60_000) {
           lastCoverage = Date.now();
           coverage = advanceCoverage(catalog.db)
@@ -89,6 +95,7 @@ async function stop() {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await maintenance;
   await coverage;
+  await aggregation.idle();
   await catalog.close();
 }
 process.once("SIGTERM", () => {

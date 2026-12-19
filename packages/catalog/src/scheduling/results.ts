@@ -34,17 +34,23 @@ import {
   runtimeImages,
   scans,
 } from "../schema.js";
+import { reportControlError } from "../telemetry.js";
 import { currentAttempt } from "./claims.js";
 import { advanceScan } from "./reconcile.js";
 import { storableText } from "./storage.js";
 import { activeWorker, authenticatedWorker, databaseNow, SchedulingError } from "./workers.js";
 
-export async function submitJobResult(db: CatalogDatabase, token: string, rawSubmission: unknown) {
+export async function submitJobResult(
+  db: CatalogDatabase,
+  token: string,
+  rawSubmission: unknown,
+  onQueued?: () => void,
+) {
   const submission = submissionSchema.parse(rawSubmission);
   const digest = createHash("sha256")
     .update(JSON.stringify(canonical(submission.result)))
     .digest("hex");
-  return catalogTransaction(db, async (tx) => {
+  const receipt = await catalogTransaction(db, async (tx) => {
     const worker = await authenticatedWorker(tx, token);
     const now = await databaseNow(tx);
     const row = await currentAttempt(tx, worker.id, submission, now, true);
@@ -54,7 +60,7 @@ export async function submitJobResult(db: CatalogDatabase, token: string, rawSub
           "invalid_result",
           "This attempt already accepted different evidence.",
         );
-      return { accepted: true, duplicate: true };
+      return { duplicate: true, queued: false };
     }
     await activeWorker(tx, token, submission.sessionId);
     if (
@@ -84,13 +90,25 @@ export async function submitJobResult(db: CatalogDatabase, token: string, rawSub
       .select({ id: scans.id })
       .from(scans)
       .where(eq(scans.preparationId, row.preparation.id));
-    for (const scan of dependents) await advanceScan(tx, scan.id, now);
+    let queued = false;
+    for (const scan of dependents) {
+      if ((await advanceScan(tx, scan.id, now)) === "aggregation") queued = true;
+    }
     await tx
       .update(scans)
       .set({ progressRevision: sql`${scans.progressRevision}+1` })
       .where(eq(scans.id, row.scan.id));
-    return { accepted: true, duplicate: false };
+    return { duplicate: false, queued };
   });
+  // An already committed result stays accepted if the local wake-up fails.
+  if (receipt.queued) {
+    try {
+      onQueued?.();
+    } catch {
+      reportControlError("aggregation_failed");
+    }
+  }
+  return { accepted: true, duplicate: receipt.duplicate };
 }
 type AttemptRow = Awaited<ReturnType<typeof currentAttempt>>;
 async function acceptFailure(
