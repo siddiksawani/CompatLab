@@ -71,6 +71,57 @@ test("matches locally and links the exact report without uploading names or crea
   expect(await (await fixture(request, "counts")).json()).toEqual(before);
 });
 
+test("matches installed dependencies and links the package that loaded them", async ({
+  page,
+  request,
+}) => {
+  await fixture(request, "reset");
+  await requestScan(page, "compatlab-browser-fixture");
+  await finish(page, request, "execute-dependencies");
+  const report = new URL(page.url()).pathname;
+  await expect(page.getByRole("heading", { name: "Installed dependencies" })).toBeVisible();
+  await expect(page.locator("#dependencies")).toContainText("1 loaded in every attempted runtime");
+  await page.getByText("fixture-broken@3.0.0").click();
+  await expect(page.locator("#dependencies .result.fail")).toHaveCount(2);
+  await expectResponsiveLayout(page);
+  await page.goto("/scan");
+  await expect(page.getByText("Browse the 1 versions with a full report")).toBeVisible();
+  await page.locator("#project-file").setInputFiles({
+    name: "package-lock.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          "node_modules/@fixture/healthy": { version: "2.0.0" },
+          "node_modules/compatlab-browser-fixture": { version: "1.0.0" },
+          "node_modules/fixture-broken": { version: "3.0.0" },
+          "node_modules/fixture-unknown": { version: "1.0.0" },
+        },
+      }),
+    ),
+  });
+  await expect(page.getByText("3 exact matches · 1 unmatched")).toBeVisible();
+  await expect(page.getByText("2 matches were loaded as an installed dependency")).toBeVisible();
+  const links = page.locator(".scan-list li > div:first-child > a");
+  await expect(links.first()).toHaveText("fixture-broken@3.0.0");
+  await expect(links.first()).toHaveAttribute("href", `${report}#dependencies`);
+  await expect(
+    page.getByText("Loaded as a dependency of compatlab-browser-fixture@1.0.0"),
+  ).toHaveCount(2);
+  await page.setViewportSize({ width: 375, height: 900 });
+  await expectResponsiveLayout(page);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  await links.first().click();
+  await expect(page.locator("#dependencies")).toBeInViewport();
+});
+
 test("only successful file comparisons send coarse project signals", async ({ page, request }) => {
   await fixture(request, "reset");
   await requestScan(page, "compatlab-browser-fixture");

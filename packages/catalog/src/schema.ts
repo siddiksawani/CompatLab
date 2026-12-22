@@ -127,7 +127,7 @@ export const runs = pgTable("runs", {
   scanId: uuid("scan_id").notNull(),
   matrixId: uuid("matrix_id").notNull(),
   imageId: uuid("image_id").notNull(),
-  probeGroup: text("probe_group").$type<"root" | "subpaths">().notNull(),
+  probeGroup: text("probe_group").$type<"root" | "subpaths" | "dependencies">().notNull(),
   mode: text("mode").$type<"esm" | "commonjs">().notNull(),
   assertionRevisionId: uuid("assertion_revision_id"),
   rawEvidence: jsonb("raw_evidence").$type<Record<string, unknown>>(),

@@ -1,21 +1,5 @@
-import type { CompatibilityOutcome } from "@compatlab/contracts";
+import { encodeOutcomes, type ProjectCatalog } from "../components/project-catalog";
 import { projectSummaries } from "./discovery";
-
-export type ProjectReport = {
-  name: string;
-  version: string;
-  id: string;
-  current: boolean;
-  outcome: CompatibilityOutcome;
-  complete: boolean;
-  observedAt: string | null;
-  profiles: {
-    profileId: string;
-    runtime: string;
-    esm: CompatibilityOutcome | null;
-    commonjs: CompatibilityOutcome | null;
-  }[];
-};
 
 let active: ReturnType<typeof loadCatalog> | undefined;
 
@@ -26,33 +10,63 @@ export function projectCatalog() {
   return active;
 }
 
-async function loadCatalog() {
-  const reports: ProjectReport[] = [];
-  const { entries, limited } = await projectSummaries();
+async function loadCatalog(): Promise<ProjectCatalog> {
+  const { entries, dependencies, limited } = await projectSummaries();
+  const runtimes = new Map<string, number>();
+  const catalog: ProjectCatalog = { runtimes: [], reports: [], dependencies: [], limited };
+  const positions = new Map<string, number>();
   for (const { report, matchesCurrentMatrix } of entries) {
-    const roots = report.cells;
-    reports.push({
+    const labels = report.matrix.images.map(({ profileId, kind, version }) => ({
+      profileId,
+      runtime: `${{ node: "Node.js", bun: "Bun", deno: "Deno" }[kind]} ${version}`,
+    }));
+    const key = JSON.stringify(labels);
+    let index = runtimes.get(key);
+    if (index === undefined) {
+      index = catalog.runtimes.push(labels) - 1;
+      runtimes.set(key, index);
+    }
+    const observed = report.observedAt && report.preparation.outcome === "pass";
+    positions.set(report.id, catalog.reports.length);
+    catalog.reports.push({
       ...report.artifact,
       id: report.id,
-      current: matchesCurrentMatrix,
-      outcome: report.outcome,
-      complete: report.coverageComplete,
-      observedAt: report.observedAt,
-      profiles: report.matrix.images.map(({ profileId, kind, version }) => {
-        const get = (mode: "esm" | "commonjs") =>
-          report.observedAt && report.preparation.outcome === "pass"
-            ? (roots.find((cell) => cell.profileId === profileId && cell.mode === mode)?.outcome ??
-              null)
-            : null;
-        const label = { node: "Node.js", bun: "Bun", deno: "Deno" }[kind];
-        return {
-          profileId,
-          runtime: `${label} ${version}`,
-          esm: get("esm"),
-          commonjs: get("commonjs"),
-        };
-      }),
+      runtimes: index,
+      ...(matchesCurrentMatrix ? {} : { earlier: true }),
+      ...(report.coverageComplete ? {} : { partial: true }),
+      outcome: encodeOutcomes([report.outcome]),
+      observed: report.observedAt?.slice(0, 10) ?? null,
+      results: results(labels, observed ? report.cells : []),
     });
   }
-  return { reports, limited };
+  for (const { name, version, reportId, results: loads } of dependencies) {
+    const position = positions.get(reportId);
+    const parent = position === undefined ? undefined : catalog.reports[position];
+    if (position === undefined || !parent) continue;
+    catalog.dependencies.push([
+      name,
+      version,
+      position,
+      results(catalog.runtimes[parent.runtimes] ?? [], loads),
+    ]);
+  }
+  return catalog;
+}
+
+function results(
+  runtimes: ProjectCatalog["runtimes"][number],
+  cells: {
+    profileId: string;
+    mode: string;
+    outcome: Parameters<typeof encodeOutcomes>[0][number];
+  }[],
+) {
+  return encodeOutcomes(
+    runtimes.flatMap(({ profileId }) =>
+      ["esm", "commonjs"].map(
+        (mode) =>
+          cells.find((cell) => cell.profileId === profileId && cell.mode === mode)?.outcome ?? null,
+      ),
+    ),
+  );
 }

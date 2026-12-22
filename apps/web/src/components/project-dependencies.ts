@@ -92,7 +92,7 @@ export function projectDependencies(text: string, includeDev: boolean) {
   return [...entries.values()];
 }
 
-export function matchDependencies<T extends { name: string; version: string }>(
+export function matchDependencies<T extends { name: string; version: string; via?: unknown }>(
   entries: Entry[],
   catalog: T[],
 ) {
@@ -108,7 +108,8 @@ export function matchDependencies<T extends { name: string; version: string }>(
     return {
       ...entry,
       report,
-      alternatives: !report && known ? [...known.values()].slice(0, 3) : [],
+      alternatives:
+        !report && known ? [...known.values()].filter((item) => !item.via).slice(0, 3) : [],
     };
   });
 }

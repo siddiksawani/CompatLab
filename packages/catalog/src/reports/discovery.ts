@@ -1,6 +1,7 @@
 import {
   CLASSIFIER_REVISION,
   compatibilityOutcomeSchema,
+  dependencyReportSchema,
   hostedReportSchema,
   reportCellSchema,
 } from "@compatlab/contracts";
@@ -245,9 +246,15 @@ const projectPreview = previewSchema.extend({
     .max(64),
 });
 
-export async function discoverProjectCatalog(db: CatalogReader, matrixId: string) {
+export const PROJECT_REPORT_LIMIT = 2_000;
+export const PROJECT_DEPENDENCY_LIMIT = 5_000;
+
+export async function discoverProjectCatalog(
+  db: CatalogReader,
+  matrixId: string,
+  { limit = PROJECT_REPORT_LIMIT, dependencyLimit = PROJECT_DEPENDENCY_LIMIT } = {},
+) {
   z.uuid().parse(matrixId);
-  const limit = 240;
   const result = await db.execute<{ matchesCurrentMatrix: boolean; preview: unknown }>(sql`
     SELECT v.id AS "artifactId",chosen."matchesCurrentMatrix",
       jsonb_build_object(
@@ -262,12 +269,64 @@ export async function discoverProjectCatalog(db: CatalogReader, matrixId: string
       ) AS preview
     ${selectedVersions(matrixId)}
     CROSS JOIN LATERAL jsonb_to_record(payload) as parts("observedAt" jsonb,matrix jsonb,outcome jsonb,"coverageComplete" jsonb,preparation jsonb,cells jsonb)
-    ORDER BY v.id LIMIT ${limit + 1}`);
+    ORDER BY chosen."matchesCurrentMatrix" DESC,parts."observedAt"#>>'{}' DESC NULLS LAST,v.id
+    LIMIT ${limit + 1}`);
+  const entries = result.rows.slice(0, limit).map((row) => ({
+    matchesCurrentMatrix: z.boolean().parse(row.matchesCurrentMatrix),
+    report: projectPreview.parse(row.preview),
+  }));
+  const dependencies = await reportedDependencies(
+    db,
+    entries.map(({ report }) => report.id),
+    dependencyLimit + 1,
+  );
   return {
-    entries: result.rows.slice(0, limit).map((row) => ({
-      matchesCurrentMatrix: z.boolean().parse(row.matchesCurrentMatrix),
-      report: projectPreview.parse(row.preview),
-    })),
-    limited: result.rows.length > limit,
+    entries,
+    dependencies: dependencies.slice(0, dependencyLimit),
+    limited: result.rows.length > limit || dependencies.length > dependencyLimit,
   };
+}
+
+const projectDependencySchema = dependencyReportSchema.pick({ name: true, version: true }).extend({
+  reportId: z.uuid(),
+  results: z.array(
+    dependencyReportSchema.shape.results.element.pick({
+      profileId: true,
+      mode: true,
+      outcome: true,
+    }),
+  ),
+});
+export type ProjectDependency = z.infer<typeof projectDependencySchema>;
+
+/** One result per dependency version, from the first listed report that loaded it. */
+async function reportedDependencies(
+  db: CatalogReader,
+  reportIds: string[],
+  limit: number,
+): Promise<ProjectDependency[]> {
+  if (!reportIds.length) return [];
+  const result = await db.execute(sql`
+    WITH chosen AS MATERIALIZED (
+      SELECT ids.id,ids.position,r.payload->'dependencies' AS dependencies,prep.artifact_id
+      FROM unnest(${sql.param(reportIds)}::uuid[]) WITH ORDINALITY ids(id,position)
+      JOIN reports r ON r.id=ids.id JOIN scans s ON s.id=r.scan_id
+      JOIN preparations prep ON prep.id=s.preparation_id
+    )
+    SELECT DISTINCT ON (d.name,d.version) d.name,d.version,chosen.id AS "reportId",
+      (SELECT jsonb_agg(item-'failure') FROM jsonb_array_elements(d.results) item) AS results
+    FROM chosen CROSS JOIN LATERAL jsonb_to_recordset(chosen.dependencies)
+      d(name text,version text,integrity text,results jsonb)
+    WHERE d.results @? '$[*].outcome ? (@ == "pass" || @ == "fail")'
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.revoked_at IS NULL AND b.scope='package' AND b.subject=d.name)
+      AND NOT EXISTS (
+        SELECT 1 FROM packages p JOIN package_versions v ON v.package_id=p.id
+        WHERE p.name=d.name AND v.version=d.version AND (
+          v.integrity_anomaly OR v.integrity<>d.integrity
+          OR v.id IN (SELECT artifact_id FROM chosen)
+          OR EXISTS (SELECT 1 FROM blocks b WHERE b.revoked_at IS NULL AND b.scope='artifact' AND b.subject=v.id::text)
+        )
+      )
+    ORDER BY d.name,d.version,chosen.position LIMIT ${limit}`);
+  return result.rows.map((row) => projectDependencySchema.parse(row));
 }

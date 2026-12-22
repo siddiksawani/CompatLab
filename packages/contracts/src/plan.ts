@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const PROBE_PLAN_REVISION = "explicit_exports_v1";
 export const MAX_SUBPATHS = 512;
+export const DEPENDENCY_LOADING_REVISION = "dependency_loading_v1";
+export const MAX_DEPENDENCIES = 256;
 export const applicabilitySchema = z.union([
   z.strictObject({
     applicable: z.literal(true),
@@ -32,6 +34,14 @@ export const runtimePlanSchema = z.strictObject({
   root: plannedEntrySchema,
   entries: z.array(plannedEntrySchema).max(MAX_SUBPATHS),
 });
+// Root entries of packages the selected artifact installed, by the profiles that can load them.
+export const plannedDependencySchema = z.strictObject({
+  name: z.string().max(214),
+  version: z.string().max(256),
+  integrity: z.string().max(1024),
+  esm: z.array(z.string().max(64)).max(16),
+  commonjs: z.array(z.string().max(64)).max(16),
+});
 export const probePlanSchema = z.strictObject({
   schemaVersion: z.literal(1),
   revision: z.literal(PROBE_PLAN_REVISION),
@@ -44,9 +54,11 @@ export const probePlanSchema = z.strictObject({
       .array(z.strictObject({ subpath: z.string().max(2048), reason: omissionReasonSchema }))
       .max(64),
   }),
+  dependencies: z.array(plannedDependencySchema).max(MAX_DEPENDENCIES).optional(),
 });
 export type Applicability = z.infer<typeof applicabilitySchema>;
 export type PlannedEntry = z.infer<typeof plannedEntrySchema>;
+export type PlannedDependency = z.infer<typeof plannedDependencySchema>;
 export type ProbePlan = z.infer<typeof probePlanSchema>;
 export type RuntimePlan = z.infer<typeof runtimePlanSchema>;
 export type OmissionReason = z.infer<typeof omissionReasonSchema>;

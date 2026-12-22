@@ -72,6 +72,7 @@ try {
     {
       platform: "linux_amd64_glibc",
       assertionRevision: "assertion_v1",
+      dependencyRevision: "dependency_loading_v1",
       preparationProfiles: [PREPARATION_PROFILE_REVISION],
       imageDigests: images.map((image) => image.imageId),
       harnessRevision: "load_v3",

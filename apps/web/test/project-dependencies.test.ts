@@ -1,4 +1,6 @@
+import { compatibilityOutcomeSchema } from "@compatlab/contracts";
 import { expect, it } from "vitest";
+import { decodeCatalog, encodeOutcomes } from "../src/components/project-catalog.js";
 import {
   matchDependencies,
   maxInputBytes,
@@ -115,4 +117,53 @@ it("rejects invalid, empty, oversized and future inputs without echoing input", 
       dependencies: Object.fromEntries(Array.from({ length: 5001 }, (_, i) => [`p${i}`, "1.0.0"])),
     }),
   ).toThrow(/5,000/);
+});
+
+it("decodes shared runtimes and names the package that loaded a dependency", () => {
+  const report = {
+    name: "parent",
+    version: "1.0.0",
+    id: "report",
+    runtimes: 0,
+    outcome: encodeOutcomes(["partial"]),
+    observed: "2026-12-22",
+    results: encodeOutcomes(["pass", null, "fail", "not_applicable"]),
+  };
+  const [direct, dependency, ...rest] = decodeCatalog({
+    runtimes: [
+      [
+        { profileId: "node", runtime: "Node.js 24" },
+        { profileId: "bun", runtime: "Bun 1.4" },
+      ],
+    ],
+    reports: [report],
+    dependencies: [
+      ["child", "2.0.0", 0, encodeOutcomes(["pass", "pass", null, "fail"])],
+      ["orphan", "1.0.0", 9, "pppp"],
+    ],
+    limited: false,
+  });
+  expect(rest).toEqual([]);
+  expect(direct).toMatchObject({ outcome: "partial", current: true, complete: true });
+  expect(direct?.via).toBeUndefined();
+  expect(direct?.profiles[1]).toMatchObject({ esm: "fail", commonjs: "not_applicable" });
+  expect(dependency).toMatchObject({
+    name: "child",
+    version: "2.0.0",
+    id: "report",
+    via: "parent@1.0.0",
+    profiles: [
+      { runtime: "Node.js 24", esm: "pass", commonjs: "pass" },
+      { runtime: "Bun 1.4", esm: null, commonjs: "fail" },
+    ],
+  });
+  expect(new Set(encodeOutcomes(compatibilityOutcomeSchema.options)).size).toBe(
+    compatibilityOutcomeSchema.options.length,
+  );
+});
+
+it("does not offer a dependency result as a separate report", () => {
+  const entries = projectDependencies('{"dependencies":{"express":"^5.0.0"}}', true);
+  const inherited = [{ name: "express", version: "5.2.1", via: "parent@1.0.0" }];
+  expect(matchDependencies(entries, inherited)[0]?.alternatives).toEqual([]);
 });

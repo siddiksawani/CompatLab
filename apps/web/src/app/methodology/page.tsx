@@ -88,6 +88,11 @@ export default function Methodology() {
         inconclusive; interrupted confirmations are not retried. Batch observations are retained and
         labeled separately from fresh ones. The batch failure's cause is not established.
       </p>
+      <p>
+        Newer reports can also list installed dependencies. We load each one’s root from the same
+        snapshot, in a batch that shares a process. A dependency is marked failed only if it also
+        fails alone in a fresh sandbox. These results never change the package’s own outcome.
+      </p>
       <h2 id="limits">What success does not establish</h2>
       <p>
         A pass means import or require resolved the entry and ran its module code. The harness

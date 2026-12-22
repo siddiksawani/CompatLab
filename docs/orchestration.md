@@ -25,7 +25,7 @@ Tokens are checked before bodies are buffered. Requests are limited to 32 MiB, r
 
 `scheduler_v1` permits three globally leased/running jobs, at most one preparation, two concurrent jobs per runtime image, and the registered one-to-three slots per worker. Claims use a short transaction, the shared catalog advisory lock for cross-process quotas/policy changes, and `FOR UPDATE SKIP LOCKED` on the selected job. No transaction remains open while package work executes.
 
-Eligible work must match the worker capabilities and current policy. Runtime jobs stay on the sealed snapshot's owner. Dispatch first favors scans with fewer active jobs, then earlier requests. A claim starts the scan's fifteen-minute deadline if it has not started; renewals and retries never extend it.
+Eligible work must match the worker capabilities and current policy. Runtime jobs stay on the sealed snapshot's owner. Dispatch first favors scans with fewer active jobs, then earlier requests. Within a scan, installed dependency jobs wait until its other runs are claimed, and only workers with `dependency_loading_v1` receive them. A claim starts the scan's fifteen-minute deadline if it has not started; renewals and retries never extend it.
 
 An idle worker polls every two seconds. If a claim returns no work while local jobs are active, the agent retries as soon as one finishes, including completion during the claim request. A completed job therefore does not impose an extra polling interval on the next job. Local concurrency remains capped at three; the catalog also enforces each worker's registered capacity.
 

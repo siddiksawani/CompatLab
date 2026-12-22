@@ -18,6 +18,12 @@ Supervisor time, memory and output limits remain policy-limited observations. Se
 
 The control reconciler reserves aggregation work for successful and terminal scans. Aggregation uses a short catalog transaction, one report per scan/classifier revision, and a bounded retry budget. One faulty aggregation does not stop other scans. Exhausted report-generation attempts are tracked separately from execution failures, so operator recovery can still publish successful retained observations. Evidence completion is stamped when execution leaves its active lifecycle; publication and reclassification have a separate timestamp. Legacy evidence without a retained completion time has `observedAt: null`. Reclassification appends a revision, preserves raw evidence and observation time, links the previous report, and inherits invalidation. It never retries package execution. Operators invoke it through the audited SSH CLI.
 
+## Installed dependencies
+
+`dependencies` is an optional, additive list of [installed dependency loads](probe-execution.md#installed-dependencies). Each item has the name, version and lock integrity with an outcome per attempted runtime and mode. Cells, coverage and the report outcome exclude them. A dependency result is not a report for that dependency: it covers only the root, inside this package's snapshot. The list is omitted if it would push the report over its size limit. Reproduction inputs do not replay it.
+
+The project checker uses the full report when a version has one. Otherwise it shows the dependency result from the current matrix or, failing that, the most recent listed report, and names the package that loaded it. Later package blocks, artifact blocks and integrity changes hide a dependency from the checker. The catalog holds up to 2,000 reports and 5,000 dependency versions, and the page says when it is partial.
+
 ## Reads and downloads
 
 The `createReportApi` Request/Response handler provides these public read routes through the website. The private worker server does not expose them.

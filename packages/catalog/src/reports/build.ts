@@ -2,19 +2,24 @@ import { randomUUID } from "node:crypto";
 import {
   assertionEvidenceSchema,
   CLASSIFIER_REVISION,
+  type DependencyReport,
   type HostedReport,
   hostedReportSchema,
   MAX_REPORT_BYTES,
   type NormalizedFailure,
+  type ProbePlan,
   probeGroupResultSchema,
   probePlanSchema,
+  type RuntimeImage,
 } from "@compatlab/contracts";
 import {
   assertionDefinition,
   classifyAssertion,
   classifyCell,
+  classifyDependency,
   classifyDiagnostic,
   combineOutcomes,
+  dependencyEntries,
   failureOutcome,
   optionalPeerContext,
   sanitizeJson,
@@ -210,6 +215,21 @@ export async function buildReport(
       "Runtime error codes are captured observations and can also be thrown by package code.",
     ],
   };
+  const dependencies =
+    terminalFailure || preparationFailure
+      ? []
+      : dependencyReports(row.scan.plan, metadata, images, evidence);
+  const reportBytes = Buffer.byteLength(JSON.stringify(report));
+  // Additional results must never push the package's own report over its limit.
+  if (
+    dependencies.length &&
+    reportBytes + Buffer.byteLength(JSON.stringify(dependencies)) < MAX_REPORT_BYTES - 4096
+  ) {
+    report.dependencies = dependencies;
+    report.limitations.push(
+      "Dependency results load each installed dependency from this package's snapshot, sharing a process. They cover its root only and do not replace a report for that dependency.",
+    );
+  }
   if (row.scan.assertionRevisionId) {
     const [revision] = await tx
       .select()
@@ -239,6 +259,42 @@ export async function buildReport(
   if (Buffer.byteLength(JSON.stringify(report)) > MAX_REPORT_BYTES)
     throw new TypeError("Normalized report exceeds its evidence budget.");
   return hostedReportSchema.parse(report);
+}
+
+function dependencyReports(
+  plan: ProbePlan | null,
+  metadata: Record<string, unknown>,
+  images: readonly { id: string; definition: RuntimeImage }[],
+  evidence: readonly { run: typeof runs.$inferSelect }[],
+): DependencyReport[] {
+  if (!plan?.dependencies) return [];
+  const peers = new Map(
+    (Array.isArray(metadata.dependencies) ? metadata.dependencies : []).map((item) => {
+      const manifest = record(record(item).manifest);
+      const name = String(manifest.name);
+      return [name, optionalPeerContext(name, manifest, metadata.installed)];
+    }),
+  );
+  const results = new Map<string, DependencyReport["results"]>();
+  for (const image of images)
+    for (const mode of ["esm", "commonjs"] as const) {
+      const { profileId } = image.definition;
+      const raw = evidence.find(
+        ({ run }) =>
+          run.imageId === image.id && run.probeGroup === "dependencies" && run.mode === mode,
+      )?.run.rawEvidence;
+      if (!raw) continue;
+      const group = probeGroupResultSchema.parse(raw);
+      for (const [index, name] of dependencyEntries(plan, profileId, mode).entries()) {
+        const items = results.get(name) ?? [];
+        items.push({ profileId, mode, ...classifyDependency(group, index, peers.get(name)) });
+        results.set(name, items);
+      }
+    }
+  return plan.dependencies.flatMap(({ name, version, integrity }) => {
+    const items = results.get(name);
+    return items ? [{ name, version, integrity, results: items }] : [];
+  });
 }
 
 function record(value: unknown): Record<string, unknown> {

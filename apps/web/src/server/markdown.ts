@@ -127,6 +127,20 @@ export function reportMarkdown(origin: string, { report, status }: ReportEnvelop
         (cell) =>
           `- ${text(cell.profileId)} ${cell.group} ${cell.mode}: ${text(cell.failure?.classification ?? "")}; ${text(cell.failure?.message ?? "")}. [Details](${origin}/reports/${report.id}#${cell.profileId}-${cell.group}-${cell.mode}).`,
       ),
+    ...(report.dependencies
+      ? [
+          "## Installed dependencies",
+          `The roots of ${report.dependencies.length} installed dependencies were also loaded from this snapshot. These results are separate from the outcome above. [Results](${origin}/reports/${report.id}#dependencies).`,
+          ...report.dependencies.flatMap(({ name, version, results }) => {
+            const failed = results.filter(({ outcome }) => outcome === "fail");
+            return failed.length
+              ? [
+                  `- ${text(name)} ${text(version)}: load failed in ${failed.map(({ profileId, mode }) => `${text(profileId)} ${mode}`).join(", ")}.`,
+                ]
+              : [];
+          }),
+        ]
+      : []),
     "## Provenance and retained evidence",
     `Matrix: ${text(report.matrix.revision)}. Harness: ${text(report.matrix.harnessRevision)}. Planner: ${text(report.matrix.planRevision)}. Policy: ${text(report.matrix.policyRevision)}. Classifier: ${text(report.classifierRevision)}.`,
     `Artifact integrity: ${text(report.artifact.integrity)}.`,

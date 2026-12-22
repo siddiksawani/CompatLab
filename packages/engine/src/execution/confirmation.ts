@@ -17,3 +17,13 @@ export function confirmationCandidates(
   }
   return candidates;
 }
+
+// Entries of a dependency batch are different packages. Even a load that passed can change globals
+// for the next one, so no failure is attributed to a dependency without a fresh process.
+export function dependencyConfirmationCandidates(
+  evidence: Pick<ProbeGroupResult, "observations">,
+): number[] {
+  return evidence.observations
+    .filter((observation) => observation.outcome === "fail")
+    .map((observation) => observation.index);
+}

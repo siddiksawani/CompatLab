@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ProjectReport } from "../server/project-catalog";
 import { recordBrowserAction } from "./browser-activity";
 import { labels } from "./labels";
+import { decodeCatalog, type ProjectCatalog, type ProjectReport } from "./project-catalog";
 import { matchDependencies, maxInputBytes, projectDependencies } from "./project-dependencies";
 
 function compare(text: string, dev: boolean, reports: ProjectReport[]) {
@@ -15,24 +15,30 @@ function compare(text: string, dev: boolean, reports: ProjectReport[]) {
   }
 }
 
-export function ProjectScanner({
-  reports,
-  limited,
-}: {
-  reports: ProjectReport[];
-  limited: boolean;
-}) {
+export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
+  const reports = useMemo(() => decodeCatalog(catalog), [catalog]);
   const [fileRead, setFileRead] = useState(0);
   const measured = useRef(0);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [dev, setDev] = useState(true);
   const [limit, setLimit] = useState(25);
+  const [matchLimit, setMatchLimit] = useState(50);
   const [mode, setMode] = useState<"esm" | "commonjs">("esm");
   const [runtime, setRuntime] = useState("All runtimes");
   const sequence = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const result = useMemo(() => compare(text, dev, reports), [text, dev, reports]);
+  const matches = useMemo(() => {
+    const failed = (report: ProjectReport) =>
+      report.profiles.some(
+        (p) => (runtime === "All runtimes" || p.runtime === runtime) && p[mode] === "fail",
+      );
+    return (result?.matches ?? [])
+      .flatMap(({ report }) => (report ? [report] : []))
+      .sort((a, b) => Number(failed(b)) - Number(failed(a)));
+  }, [result, runtime, mode]);
+  const inherited = matches.filter((report) => report.via).length;
   const runtimes = [...new Set(reports.flatMap((r) => r.profiles.map((p) => p.runtime)))];
 
   useEffect(() => {
@@ -56,6 +62,7 @@ export function ProjectScanner({
     setText(value);
     setError("");
     setLimit(25);
+    setMatchLimit(50);
   }
   async function read(input: File) {
     reset();
@@ -119,7 +126,7 @@ export function ProjectScanner({
         </div>
         <p className="fine" id="scan-limits">
           Up to 4 MiB and 5,000 entries. No upload, installs or new scans. This page downloaded{" "}
-          {limited ? "a partial catalog of " : ""}
+          {catalog.limited ? "a partial catalog of " : ""}
           {reports.length} public version summaries. We count whether all, some or none of the
           entries match and when you open an exact match. Names, versions and counts stay out of
           these <a href="/privacy#retention">activity signals</a>.
@@ -156,20 +163,22 @@ export function ProjectScanner({
                 </label>
               </div>
               <p className="muted">
-                A match means there is a report for this version. Runtime results cover the selected
-                root loading method. The full report includes all recorded checks.
+                A match means this version was tested. Runtime results cover the selected root
+                loading method, with failed loads first. The full report includes all recorded
+                checks.
+                {inherited > 0 &&
+                  ` ${inherited} ${inherited === 1 ? "match was" : "matches were"} loaded as an installed dependency of another tested package.`}
               </p>
               <ul className="scan-list">
-                {result.matches.map(({ report }) => {
-                  if (!report) return null;
+                {matches.slice(0, matchLimit).map((report) => {
                   const profiles = report.profiles.filter(
                     (p) => runtime === "All runtimes" || p.runtime === runtime,
                   );
                   return (
-                    <li key={report.id}>
+                    <li key={`${report.name}@${report.version}`}>
                       <div>
                         <a
-                          href={`/reports/${report.id}`}
+                          href={`/reports/${report.id}${report.via ? "#dependencies" : ""}`}
                           onClick={() => {
                             if (fileRead) recordBrowserAction("project_report_opened");
                           }}
@@ -180,7 +189,10 @@ export function ProjectScanner({
                           {report.current ? "Current matrix" : "Earlier matrix"} ·{" "}
                           {report.observedAt?.slice(0, 10) ?? "Undated"}
                         </div>
-                        {(report.outcome !== "pass" || !report.complete) && (
+                        {report.via && (
+                          <div className="fine">Loaded as a dependency of {report.via}</div>
+                        )}
+                        {!report.via && (report.outcome !== "pass" || !report.complete) && (
                           <strong>
                             Full report · {labels[report.outcome]}
                             {!report.complete && " · Limited coverage"}
@@ -203,6 +215,15 @@ export function ProjectScanner({
                   );
                 })}
               </ul>
+              {matches.length > matchLimit && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setMatchLimit(matchLimit + 100)}
+                >
+                  Show more matches
+                </button>
+              )}
             </>
           )}
           {result.gaps.length > 0 && (
