@@ -1,8 +1,13 @@
 import { z } from "zod";
 import { assertionBundleSchema, assertionEvidenceSchema } from "./assertions.js";
 import { localReportSchema } from "./local-report.js";
-import { type ProbePlan, probePlanSchema } from "./plan.js";
-import { probeGroupResultSchema } from "./probes.js";
+import {
+  DEPENDENCY_LOADING_REVISION,
+  MAX_DEPENDENCIES,
+  type ProbePlan,
+  probePlanSchema,
+} from "./plan.js";
+import { probeGroupResultSchema, specifierSchema } from "./probes.js";
 import { runtimeImageSchema } from "./runtime.js";
 export const preparationClassificationSchema = z.enum([
   "dependency_source_unsupported",
@@ -20,6 +25,7 @@ export const preparationClassificationSchema = z.enum([
 export const workerCapabilitiesSchema = z.strictObject({
   platform: z.literal("linux_amd64_glibc"),
   assertionRevision: z.literal("assertion_v1").optional(),
+  dependencyRevision: z.literal(DEPENDENCY_LOADING_REVISION).optional(),
   preparationProfiles: z.array(z.string().min(1).max(128)).min(1).max(16),
   imageDigests: z
     .array(z.string().regex(/^sha256:[a-f0-9]{64}$/))
@@ -56,6 +62,7 @@ export const jobAssignmentSchema = z.discriminatedUnion("kind", [
     ...assignment,
     kind: z.literal("preparation"),
     profileRevision: z.string().min(1).max(128),
+    dependencies: z.literal(true).optional(),
   }),
   z.strictObject({
     ...assignment,
@@ -65,6 +72,24 @@ export const jobAssignmentSchema = z.discriminatedUnion("kind", [
     plan: probePlanSchema,
     group: z.enum(["root", "subpaths"]),
     mode: z.enum(["esm", "commonjs"]),
+    maxEvidenceBytes: z
+      .number()
+      .int()
+      .min(1024)
+      .max(20 * 1024 ** 2),
+    maxLogBytes: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(4 * 1024 ** 2),
+  }),
+  z.strictObject({
+    ...assignment,
+    kind: z.literal("dependencies"),
+    snapshot: localReportSchema.shape.snapshot,
+    image: runtimeImageSchema,
+    mode: z.enum(["esm", "commonjs"]),
+    entries: z.array(specifierSchema).min(1).max(MAX_DEPENDENCIES),
     maxEvidenceBytes: z
       .number()
       .int()
@@ -106,6 +131,7 @@ export const preparationResultSchema = z.strictObject({
   staticObservations: z.record(z.string(), z.unknown()),
   installed: z.array(z.string().max(4096)).max(10_000),
   omittedOptional: z.array(z.string().max(4096)).max(10_000),
+  dependencies: z.array(z.record(z.string(), z.unknown())).max(MAX_DEPENDENCIES).optional(),
 });
 export const infrastructureFailureSchema = z.enum([
   "sandbox_start_failed",
@@ -119,6 +145,7 @@ export const jobResultSchema = z.discriminatedUnion("kind", [
   preparationResultSchema,
   z.strictObject({ kind: z.literal("assertion"), evidence: assertionEvidenceSchema }),
   z.strictObject({ kind: z.literal("run"), evidence: probeGroupResultSchema }),
+  z.strictObject({ kind: z.literal("dependencies"), evidence: probeGroupResultSchema }),
   z.strictObject({
     kind: z.literal("failure"),
     origin: z.enum(["preparation", "infrastructure"]),
@@ -144,9 +171,8 @@ export function jobEvidenceBudget(
   assertion = false,
 ) {
   const reserved = new TextEncoder().encode(JSON.stringify({ plan, metadata })).length + 1024 ** 2;
-  const maxEvidenceBytes = Math.floor(
-    (20 * 1024 ** 2 - reserved) / (runtimeCount * (assertion ? 5 : 4)),
-  );
+  const runs = runtimeCount * (4 + (assertion ? 1 : 0) + (plan.dependencies ? 2 : 0));
+  const maxEvidenceBytes = Math.floor((20 * 1024 ** 2 - reserved) / runs);
   if (
     !Number.isInteger(runtimeCount) ||
     runtimeCount < 1 ||
@@ -156,6 +182,6 @@ export function jobEvidenceBudget(
     throw new TypeError("The scan has insufficient evidence space.");
   return {
     maxEvidenceBytes,
-    maxLogBytes: Math.floor((4 * 1024 ** 2) / (runtimeCount * (assertion ? 5 : 4))),
+    maxLogBytes: Math.floor((4 * 1024 ** 2) / runs),
   };
 }

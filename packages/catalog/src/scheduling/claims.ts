@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
   attemptSchema,
+  DEPENDENCY_LOADING_REVISION,
   type JobAssignment,
   jobAssignmentSchema,
   jobEvidenceBudget,
   workerSessionSchema,
 } from "@compatlab/contracts";
+import { dependencyEntries } from "@compatlab/engine";
 import { and, eq, sql } from "drizzle-orm";
 import { allowedAssertion, assertionSelectionAllowed } from "../assertions/policy.js";
 import { probeRevisions } from "../assertions/schema.js";
@@ -55,10 +57,12 @@ export async function claimJob(
             AND NOT EXISTS (SELECT 1 FROM matrix_members mm JOIN runtime_images mi ON mi.id=mm.image_id WHERE mm.matrix_id=m.id AND NOT (${JSON.stringify(caps.imageDigests)}::jsonb ? mi.image_digest))
             AND (SELECT count(*) FROM jobs WHERE state IN ('leased','running') AND kind='preparation') < ${SCHEDULER_POLICY.preparations})
           OR (j.kind='run' AND prep.state='ready' AND prep.snapshot_available AND prep.owner_worker_id=${worker.id}
-            AND prep.snapshot_id IS NOT NULL AND ${JSON.stringify(caps.imageDigests)}::jsonb ? ri.image_digest
+            AND prep.snapshot_id IS NOT NULL
+            AND (r.probe_group<>'dependencies' OR ${caps.dependencyRevision ?? null}::text=${DEPENDENCY_LOADING_REVISION})
+            AND ${JSON.stringify(caps.imageDigests)}::jsonb ? ri.image_digest
             AND (SELECT count(*) FROM jobs busy JOIN runs br ON br.id=busy.run_id WHERE busy.state IN ('leased','running') AND br.image_id=r.image_id) < ${SCHEDULER_POLICY.perImage})
         )
-      ORDER BY (s.source='coverage'), (SELECT count(*) FROM jobs busy WHERE busy.scan_id=s.id AND busy.state IN ('leased','running')), s.requested_at,j.created_at,j.id
+      ORDER BY (s.source='coverage'), (SELECT count(*) FROM jobs busy WHERE busy.scan_id=s.id AND busy.state IN ('leased','running')), s.requested_at,coalesce(r.probe_group='dependencies',false),j.created_at,j.id
       LIMIT 1 FOR UPDATE OF j SKIP LOCKED`)
     ).rows[0];
     if (!selected) return null;
@@ -96,16 +100,22 @@ export async function claimJob(
         .update(preparations)
         .set({ state: "preparing", ownerWorkerId: worker.id })
         .where(eq(preparations.id, scan.preparationId));
-    return assignment(tx, job.id, {
-      remainingMs: expiry.getTime() - now.getTime(),
-      scanRemainingMs: deadline.getTime() - now.getTime(),
-    });
+    return assignment(
+      tx,
+      job.id,
+      {
+        remainingMs: expiry.getTime() - now.getTime(),
+        scanRemainingMs: deadline.getTime() - now.getTime(),
+      },
+      caps.dependencyRevision === DEPENDENCY_LOADING_REVISION,
+    );
   });
 }
 async function assignment(
   tx: CatalogTransaction,
   jobId: string,
   lease: JobAssignment["lease"],
+  loadsDependencies: boolean,
 ): Promise<JobAssignment> {
   const [row] = await tx
     .select({
@@ -144,6 +154,7 @@ async function assignment(
       ...common,
       kind: "preparation",
       profileRevision: row.preparation.profileRevision,
+      ...(loadsDependencies ? { dependencies: true } : {}),
     });
   if (!row.job.runId) throw new Error("Run identity missing.");
   const [run] = await tx
@@ -184,21 +195,25 @@ async function assignment(
       ...budget,
     });
   }
+  const { dependencies, ...plan } = row.scan.plan;
+  if (run.run.probeGroup === "dependencies")
+    return jobAssignmentSchema.parse({
+      ...common,
+      kind: "dependencies",
+      image: run.image,
+      mode: run.run.mode,
+      entries: dependencyEntries({ dependencies }, run.image.profileId, run.run.mode),
+      snapshot,
+      ...budget,
+    });
   return jobAssignmentSchema.parse({
     ...common,
     kind: "run",
     image: run.image,
     group: run.run.probeGroup,
     mode: run.run.mode,
-    plan: row.scan.plan,
-    snapshot: {
-      id: prep.snapshotId,
-      generation: prep.snapshotGeneration,
-      lockDigest: prep.lockDigest,
-      treeDigest: prep.treeDigest,
-      profileRevision: prep.profileRevision,
-      installerImage: prep.installerImage,
-    },
+    plan,
+    snapshot,
     ...budget,
   });
 }

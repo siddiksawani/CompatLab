@@ -4,7 +4,11 @@ import { cp } from "node:fs/promises";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { assertionResult, seedAssertion } from "../fixtures/browser/assertions.mjs";
-import { prepared, runEvidence } from "../packages/catalog/.browser-fixtures/execution-fixtures.js";
+import {
+  dependencyEvidence,
+  prepared,
+  runEvidence,
+} from "../packages/catalog/.browser-fixtures/execution-fixtures.js";
 import {
   actor,
   artifact,
@@ -45,6 +49,7 @@ const owner = await registerWorker(
   {
     platform: "linux_amd64_glibc",
     assertionRevision: "assertion_v1",
+    dependencyRevision: "dependency_loading_v1",
     preparationProfiles: [PREPARATION_PROFILE_REVISION],
     imageDigests: [0, 1, 2, 3].map((index) => image(index).imageId),
     harnessRevision: "load_v3",
@@ -103,6 +108,7 @@ const fixtureServer = createServer(async (request, response) => {
         "/execute-optional-peers",
         "/execute-value-types",
         "/execute-omitted",
+        "/execute-dependencies",
       ].includes(request.url)
     ) {
       const mixed = request.url === "/execute-mixed";
@@ -127,7 +133,15 @@ const fixtureServer = createServer(async (request, response) => {
         if (!job) break;
         let result;
         if (job.kind === "preparation") {
-          result = prepared(job);
+          result = prepared(
+            job,
+            request.url === "/execute-dependencies"
+              ? [
+                  { name: "@fixture/healthy", version: "2.0.0" },
+                  { name: "fixture-broken", version: "3.0.0" },
+                ]
+              : undefined,
+          );
           result.manifestJson = JSON.stringify({
             name: job.artifact.name,
             version: job.artifact.version,
@@ -145,6 +159,11 @@ const fixtureServer = createServer(async (request, response) => {
               : {}),
           });
         } else if (job.kind === "assertion") result = assertionResult(job);
+        else if (job.kind === "dependencies")
+          result = {
+            kind: "dependencies",
+            evidence: dependencyEvidence(job, job.image.kind === "bun" ? ["fixture-broken"] : []),
+          };
         else {
           const evidence = runEvidence(job);
           if (request.url === "/execute-value-types" && job.mode === "commonjs") {

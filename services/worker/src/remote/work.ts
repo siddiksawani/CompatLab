@@ -1,17 +1,33 @@
 import { join } from "node:path";
-import { type JobAssignment, type JobResult, jobResultSchema } from "@compatlab/contracts";
+import {
+  type JobAssignment,
+  type JobResult,
+  jobResultSchema,
+  MAX_DEPENDENCIES,
+} from "@compatlab/contracts";
 import {
   assertionDigest,
+  dependencyManifest,
+  executeDependencies,
   executePlan,
+  hoistedDependencies,
+  MAX_DEPENDENCY_METADATA_BYTES,
+  MAX_INSTALLED_MANIFEST_BYTES,
   manifestObservations,
   matchingVersions,
   PreparationError,
+  type SandboxBackend,
 } from "@compatlab/engine";
 import { docker } from "../command.js";
 import { CleanupError } from "../lifecycle/cleanup.js";
 import type { ExecutionSupervisor } from "../lifecycle/supervisor.js";
 import { readBoundedFile } from "../preparation/files.js";
-import { INSTALLER_IMAGE, PREPARATION_PROFILE, withVerifiedHost } from "../preparation/prepare.js";
+import {
+  INSTALLER_IMAGE,
+  PREPARATION_PROFILE,
+  type PreparedSnapshot,
+  withVerifiedHost,
+} from "../preparation/prepare.js";
 import { PROXY_IMAGE } from "../preparation/proxy.js";
 import { reuseSnapshot } from "../preparation/reuse.js";
 
@@ -56,6 +72,7 @@ export async function executeAssignment(
           ),
           installed: snapshot.installed,
           omittedOptional: snapshot.omittedOptional,
+          ...(job.dependencies ? { dependencies: await installedDependencies(snapshot) } : {}),
         });
       }
       return withVerifiedHost(async () => {
@@ -99,6 +116,23 @@ export async function executeAssignment(
           }
           return { kind: "assertion", evidence } as const;
         }
+        const backend = boundedLogs(
+          await supervisor.backend(snapshot, [job.image], scope),
+          job.maxLogBytes,
+        );
+        const maxResultBytes = Math.max(1024, job.maxEvidenceBytes - 4096);
+        if (job.kind === "dependencies")
+          return {
+            kind: "dependencies",
+            evidence: await executeDependencies(
+              job.entries,
+              job.mode,
+              job.image,
+              backend,
+              signal,
+              maxResultBytes,
+            ),
+          } as const;
         const runtime = job.plan.runtimes.find(
           (runtime) => runtime.profileId === job.image.profileId,
         );
@@ -127,28 +161,7 @@ export async function executeAssignment(
             },
           ],
         };
-        const backend = await supervisor.backend(snapshot, [job.image], scope);
-        let logsRemaining = job.maxLogBytes;
-        const results = await executePlan(
-          plan,
-          [job.image],
-          {
-            async run(input, image, signal) {
-              const session = await backend.run(input, image, signal);
-              for (const stream of ["stdout", "stderr"] as const) {
-                const bytes = Buffer.from(session.logs[stream]);
-                if (bytes.length > logsRemaining) session.logs[`${stream}Truncated`] = true;
-                session.logs[stream] = new TextDecoder().decode(bytes.subarray(0, logsRemaining), {
-                  stream: true,
-                });
-                logsRemaining -= Math.min(bytes.length, logsRemaining);
-              }
-              return session;
-            },
-          },
-          signal,
-          Math.max(1024, job.maxEvidenceBytes - 4096),
-        );
+        const results = await executePlan(plan, [job.image], backend, signal, maxResultBytes);
         const evidence = results.find(
           (result) => result.group === job.group && result.mode === job.mode,
         );
@@ -176,4 +189,54 @@ export async function executeAssignment(
       message: "The worker could not complete this attempt.",
     };
   }
+}
+
+function boundedLogs(backend: SandboxBackend, maxLogBytes: number): SandboxBackend {
+  let remaining = maxLogBytes;
+  return {
+    async run(input, image, signal) {
+      const session = await backend.run(input, image, signal);
+      for (const stream of ["stdout", "stderr"] as const) {
+        const bytes = Buffer.from(session.logs[stream]);
+        if (bytes.length > remaining) session.logs[`${stream}Truncated`] = true;
+        session.logs[stream] = new TextDecoder().decode(bytes.subarray(0, remaining), {
+          stream: true,
+        });
+        remaining -= Math.min(bytes.length, remaining);
+      }
+      return session;
+    },
+  };
+}
+
+export async function installedDependencies(
+  snapshot: Pick<PreparedSnapshot, "workspace" | "artifact" | "lock" | "installed" | "tree">,
+): Promise<Record<string, unknown>[]> {
+  const files = new Set(
+    snapshot.tree.entries.filter((entry) => entry.kind === "file").map((entry) => entry.path),
+  );
+  const manifests: Record<string, unknown>[] = [];
+  let remaining = MAX_DEPENDENCY_METADATA_BYTES;
+  for (const dependency of hoistedDependencies(
+    snapshot.lock.dependencies,
+    snapshot.installed,
+    snapshot.artifact.name,
+  )) {
+    if (manifests.length === MAX_DEPENDENCIES) break;
+    const path = `${dependency.location}/package.json`;
+    if (!files.has(path)) continue;
+    let bytes: Buffer;
+    try {
+      bytes = await readBoundedFile(join(snapshot.workspace, path), MAX_INSTALLED_MANIFEST_BYTES);
+    } catch (error) {
+      if (error instanceof PreparationError) continue;
+      throw error;
+    }
+    const manifest = dependencyManifest(bytes, dependency, files);
+    if (!manifest) continue;
+    remaining -= Buffer.byteLength(JSON.stringify(manifest));
+    if (remaining < 0) break;
+    manifests.push(manifest);
+  }
+  return manifests;
 }

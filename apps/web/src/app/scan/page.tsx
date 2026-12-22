@@ -1,6 +1,7 @@
 import { reportControlError } from "@compatlab/catalog/web";
 import { Breadcrumbs } from "../../components/breadcrumbs";
 import { packageEvidencePath } from "../../components/labels";
+import { decodeCatalog } from "../../components/project-catalog";
 import { ProjectScanner } from "../../components/project-scanner";
 import { migrationArticle } from "../../content/articles";
 import { pageMetadata } from "../../server/metadata";
@@ -17,6 +18,7 @@ export default async function ScanPage() {
     reportControlError("report_read_failed");
     return null;
   });
+  const reports = catalog ? decodeCatalog(catalog).filter((report) => !report.via) : [];
   return (
     <section className="page report scan">
       <Breadcrumbs
@@ -30,16 +32,16 @@ export default async function ScanPage() {
         Moving to Bun or Deno? Compare your project with recorded Node.js, Bun and Deno loading
         tests. Your file stays in this tab.
       </p>
-      {catalog?.reports.length ? (
-        <ProjectScanner {...catalog} />
+      {catalog && reports.length ? (
+        <ProjectScanner catalog={catalog} />
       ) : (
         <p role="alert">The report catalog is unavailable. Reload this page to try again.</p>
       )}
-      {catalog?.reports.length ? (
+      {reports.length ? (
         <details className="scan-coverage">
-          <summary>Browse the {catalog.reports.length} versions available in this checker</summary>
+          <summary>Browse the {reports.length} versions with a full report</summary>
           <ul>
-            {catalog.reports
+            {reports
               .toSorted(
                 (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version),
               )
@@ -58,6 +60,11 @@ export default async function ScanPage() {
         Start with <code>package-lock.json</code> for exact versions, including transitive
         dependencies. A <code>package.json</code> checks direct and optional declarations. Ranges
         need a lockfile. Peer declarations alone are excluded.
+      </p>
+      <p>
+        A dependency without its own report can still match if we loaded it while testing another
+        package. Those rows name that package and version. The dependency’s own dependencies may
+        resolve to different versions in your project.
       </p>
       <p>
         Each match compares the public npm name and version only. Check the source and integrity

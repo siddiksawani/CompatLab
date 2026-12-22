@@ -172,6 +172,7 @@ async function execution(fail = false) {
   for (let n = 0; n < 30; n++) {
     const job = await claimJob(catalog.db, w.token, { sessionId: w.sessionId });
     if (!job) break;
+    if (job.kind === "dependencies") throw new Error("Unexpected dependency job.");
     const result: JobResult =
       job.kind === "preparation"
         ? prepared(job)

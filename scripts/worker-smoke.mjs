@@ -16,7 +16,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createWorkerFixtures } from "../fixtures/worker/create.mjs";
-import { RegistryClient, runtimeArguments } from "../packages/engine/dist/index.js";
+import {
+  executeDependencies,
+  RegistryClient,
+  runtimeArguments,
+} from "../packages/engine/dist/index.js";
 import { command, docker, removeContainer } from "../services/worker/dist/command.js";
 import {
   buildRuntimeImages,
@@ -121,6 +125,21 @@ try {
       assert.deepEqual(await readdir(jobs), []);
       process.stdout.write(`${image.profileId} containment ${id}: qualified\n`);
     }
+    // These packages are installed but not declared by the consumer, like a transitive dependency.
+    const dependencies = await executeDependencies(
+      ["compatlab-hostile-filesystem", "compatlab-hostile-temp"],
+      "commonjs",
+      image,
+      backend,
+      AbortSignal.timeout(60_000),
+      1024 ** 2,
+    );
+    assert.equal(dependencies.coverage.complete, true, JSON.stringify(dependencies));
+    assert.deepEqual(
+      dependencies.observations.map((entry) => entry.outcome),
+      ["pass", "pass"],
+      JSON.stringify(dependencies),
+    );
     for (const [reason, signal] of [
       ["cancelled", new AbortController()],
       ["scan_deadline", null],

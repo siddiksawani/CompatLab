@@ -153,6 +153,29 @@ export function classifyCell(input: {
   };
 }
 
+/** Classify one entry of a dependency batch. Failures need a fresh process; see confirmation.ts. */
+export function classifyDependency(
+  evidence: ProbeGroupResult,
+  index: number,
+  optionalPeers?: OptionalPeerContext,
+): { outcome: CompatibilityOutcome; failure: NormalizedFailure | null } {
+  const observation = evidence.observations.find((entry) => entry.index === index);
+  if (observation?.outcome === "pass") return { outcome: "pass", failure: null };
+  if (observation) {
+    const failure = classifyLoad(observation, evidence.mode, optionalPeers);
+    return failure.origin === "prerequisite"
+      ? { outcome: "inconclusive", failure }
+      : confirmedResult(
+          evidence.confirmations?.find((item) => item.index === index)?.session,
+          evidence.mode,
+          optionalPeers,
+        );
+  }
+  const interruption = evidence.interruptions.find((entry) => entry.index === index);
+  const failure = interruption ? classifyStop(interruption.reason) : null;
+  return { outcome: failure ? failureOutcome(failure) : "inconclusive", failure };
+}
+
 function confirmedResult(
   session: ProbeSession | undefined,
   mode: ProbeMode,

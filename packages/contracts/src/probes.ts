@@ -14,7 +14,7 @@ export const PROBE_LIMITS = {
 } as const;
 export const MAX_CONFIRMATIONS = 4;
 export const probeGroupSchema = z.enum(["root", "subpaths"]);
-const specifierSchema = z
+export const specifierSchema = z
   .string()
   .min(1)
   .max(2304)

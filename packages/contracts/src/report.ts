@@ -2,7 +2,7 @@ import { z } from "zod";
 import { assertionDefinitionSchema } from "./assertions.js";
 import { probeModeSchema } from "./harness.js";
 import { localReportSchema } from "./local-report.js";
-import { probePlanSchema } from "./plan.js";
+import { MAX_DEPENDENCIES, probePlanSchema } from "./plan.js";
 import { stopReasonSchema } from "./probes.js";
 import { runtimeMatrixSchema } from "./runtime.js";
 import { compatibilityOutcomeSchema } from "./vocabulary.js";
@@ -185,6 +185,24 @@ export const assertionReportSchema = z.strictObject({
   cells: z.array(assertionCellSchema).min(1).max(16),
 });
 export type AssertionCell = z.infer<typeof assertionCellSchema>;
+// Loaded inside the selected artifact's snapshot. Never a substitute for the dependency's own report.
+export const dependencyReportSchema = z.strictObject({
+  name: z.string().max(214),
+  version: z.string().max(256),
+  integrity: z.string().max(1024),
+  results: z
+    .array(
+      z.strictObject({
+        profileId: z.string().max(64),
+        mode: probeModeSchema,
+        outcome: compatibilityOutcomeSchema,
+        failure: normalizedFailureSchema.nullable(),
+      }),
+    )
+    .min(1)
+    .max(32),
+});
+export type DependencyReport = z.infer<typeof dependencyReportSchema>;
 export const hostedReportSchema = z.strictObject({
   schemaVersion: z.literal(1),
   id: z.uuid(),
@@ -218,6 +236,7 @@ export const hostedReportSchema = z.strictObject({
   coverageComplete: z.boolean(),
   cells: z.array(reportCellSchema).min(4).max(64),
   assertions: z.array(assertionReportSchema).max(1).optional(),
+  dependencies: z.array(dependencyReportSchema).min(1).max(MAX_DEPENDENCIES).optional(),
   limitations: z.array(z.string().max(512)).max(16),
 });
 export type HostedReport = z.infer<typeof hostedReportSchema>;

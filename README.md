@@ -2,7 +2,7 @@
 
 Check whether the exact npm package version in your lockfile has been observed loading on Node.js, Bun or Deno. [Search packages on compatlab.me](https://compatlab.me/) and open a report to see the tested runtime versions, import paths and results. You can read and share reports without signing in.
 
-[Check a whole project](https://compatlab.me/scan) by choosing an npm lockfile or package.json. The comparison runs in your browser against public report summaries. The file and unmatched package names stay local. Select a runtime and switch between root import and require. Missing versions remain unknown and no packages are executed.
+[Check a whole project](https://compatlab.me/scan) by choosing an npm lockfile or package.json. The comparison runs in your browser against public report summaries. The file and unmatched package names stay local. Select a runtime and switch between root import and require. Versions without a report can match a result from another package that installed them, and the row names that package. Other versions remain unknown. The comparison runs no packages.
 
 ## Try a report
 

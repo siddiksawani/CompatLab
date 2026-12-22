@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   type JobAssignment,
   type JobResult,
@@ -7,7 +7,14 @@ import {
   type ProbeGroupResult,
 } from "@compatlab/contracts";
 import { hash } from "./fixtures.js";
-export function prepared(job: JobAssignment): Extract<JobResult, { kind: "preparation" }> {
+
+type Dependency = { name: string; version: string } & Record<string, unknown>;
+export const integrityOf = (name: string) =>
+  `sha512-${createHash("sha512").update(name).digest("base64")}`;
+export function prepared(
+  job: JobAssignment,
+  dependencies?: Dependency[],
+): Extract<JobResult, { kind: "preparation" }> {
   const artifact = job.artifact;
   const lock = JSON.stringify({
     lockfileVersion: 3,
@@ -18,6 +25,16 @@ export function prepared(job: JobAssignment): Extract<JobResult, { kind: "prepar
         resolved: artifact.tarballUrl,
         integrity: artifact.integrity,
       },
+      ...Object.fromEntries(
+        (dependencies ?? []).map(({ name, version }) => [
+          `node_modules/${name}`,
+          {
+            version,
+            resolved: `https://registry.npmjs.org/${name}/-/${name.split("/").at(-1)}-${version}.tgz`,
+            integrity: integrityOf(name),
+          },
+        ]),
+      ),
     },
   });
   return {
@@ -37,9 +54,24 @@ export function prepared(job: JobAssignment): Extract<JobResult, { kind: "prepar
       exports: { ".": "./index.js", "./util": "./util.js" },
     }),
     staticObservations: { evidenceLevel: "static_only" },
-    installed: [`node_modules/${artifact.name}`],
+    installed: [artifact, ...(dependencies ?? [])].map(({ name }) => `node_modules/${name}`),
     omittedOptional: [],
+    ...(dependencies ? { dependencies } : {}),
   };
+}
+export function dependencyEvidence(
+  job: JobAssignment,
+  failures: readonly string[] = [],
+): ProbeGroupResult {
+  if (job.kind !== "dependencies") throw new Error("Expected dependency job.");
+  const evidence = groupEvidence(job.image.profileId, "subpaths", job.mode, job.entries);
+  const failed = job.entries.flatMap((name, index) => (failures.includes(name) ? [index] : []));
+  for (const index of failed) evidence.observations[index] = failedLoad(index);
+  if (failed.length)
+    evidence.confirmations = failed
+      .slice(0, 4)
+      .map((index) => confirmation(evidence, index, "fail"));
+  return evidence;
 }
 export function runEvidence(job: JobAssignment): ProbeGroupResult {
   if (job.kind !== "run") throw new Error("Expected run job.");
@@ -48,8 +80,16 @@ export function runEvidence(job: JobAssignment): ProbeGroupResult {
   const entries = (job.group === "root" ? [runtime.root] : runtime.entries)
     .filter((entry) => entry[job.mode].applicable)
     .map((entry) => entry.specifier);
+  return groupEvidence(job.image.profileId, job.group, job.mode, entries);
+}
+function groupEvidence(
+  profileId: string,
+  group: ProbeGroupResult["group"],
+  mode: ProbeGroupResult["mode"],
+  entries: string[],
+): ProbeGroupResult {
   const probeId = randomUUID();
-  const observations = entries.map((_entry, index) => ({
+  const observations: ProbeGroupResult["observations"] = entries.map((_entry, index) => ({
     index,
     outcome: "pass" as const,
     resolvedTo: null,
@@ -57,10 +97,10 @@ export function runEvidence(job: JobAssignment): ProbeGroupResult {
     valueType: "function" as const,
   }));
   return {
-    profileId: job.image.profileId,
-    group: job.group,
-    mode: job.mode,
-    method: job.group === "root" ? "fresh_root_v2" : "sequential_batch_v2",
+    profileId,
+    group,
+    mode,
+    method: group === "root" ? "fresh_root_v2" : "sequential_batch_v2",
     entries,
     observations,
     interruptions: [],
@@ -76,8 +116,8 @@ export function runEvidence(job: JobAssignment): ProbeGroupResult {
             checkpoint: {
               schemaVersion: 2,
               probeId,
-              mode: job.mode,
-              group: job.group,
+              mode,
+              group,
               completed: true,
               activeIndex: null,
               observations,

@@ -8,6 +8,7 @@ import { Breadcrumbs } from "../../../components/breadcrumbs";
 import { ActivitySignal } from "../../../components/browser-activity";
 import { CompatibilityAnswers } from "../../../components/compatibility-answers";
 import { Copy } from "../../../components/copy";
+import { DependencyResults } from "../../../components/dependency-results";
 import { cellAnchor, entryPath, selectEntry } from "../../../components/entry-result";
 import { Evidence } from "../../../components/evidence";
 import { FailureDetails } from "../../../components/failure-details";
@@ -220,6 +221,7 @@ export default async function ReportPage({
           { id: "compatibility", label: "Compatibility answers" },
           { id: "preparation", label: "Preparation" },
           { id: "evidence", label: "Evidence" },
+          ...(report.dependencies ? [{ id: "dependencies", label: "Dependencies" }] : []),
           { id: "reproduction", label: "Reproduce" },
           { id: "limitations", label: "Limits" },
         ]}
@@ -340,6 +342,7 @@ export default async function ReportPage({
           </details>
         )}
       </section>
+      <DependencyResults report={report} runtimeLabels={runtimeLabels} />
       {!!report.assertions?.length && (
         <section className="report-section" aria-label="Named assertion results">
           <h2>Named assertion results</h2>

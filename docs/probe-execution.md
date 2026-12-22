@@ -65,6 +65,16 @@ A failed load can leave module caches or loader state that affects later entries
 
 An interrupted batch retains validated observations. A known crashing or timed-out entry is marked and skipped on continuation, with at most three restarts per mode/runtime. Unknown or malformed checkpoints stop continuation. Even if later entries succeed, the interruption remains visible and coverage is incomplete. Unattempted entries and planner omissions remain separate.
 
+## Installed dependencies
+
+A hosted scan also loads the root of packages that the selected artifact installed. This runs only on workers with the `dependency_loading_v1` capability. It uses the same sealed snapshot, images, harness and limits as a subpath batch: one batch per mode and runtime, in lock order, with up to three restarts.
+
+Preparation reads each candidate's `package.json` from the snapshot without executing it. A candidate must be hoisted to the consumer's `node_modules`, separately locked with an integrity, and installed. Nested copies, bundled packages, aliases, type-only packages and packages without a JavaScript or native root are left out. At most 256 dependencies and 1 MiB of manifest fields are kept. Control checks each name and version against the lock and takes the integrity from it. Blocked packages are not planned.
+
+Dependencies in a batch are different packages, and one can change globals for the next even when it loads. Every failed load is therefore a confirmation candidate. The first four per mode and runtime load again in fresh sandboxes. Only a repeated failure is reported as a failure; the rest are inconclusive. A pass still comes from the shared process.
+
+These jobs run after the package's own groups. If they fail or reach the scan deadline, the package report is published without the missing results. They never change its outcome or coverage. Assertion scans and the local CLI do not load dependencies.
+
 ## Bounds
 
 - Root/entry: 30 seconds; batch: 120 seconds; scan: 15 minutes from preparation/run start, including subsequent waits.

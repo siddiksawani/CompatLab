@@ -1,12 +1,21 @@
 import type { ProbePlan } from "@compatlab/contracts";
-import { initialProbeGroup, PreparationError, planProbes, runtimeProfile } from "@compatlab/engine";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  dependencyEntries,
+  initialProbeGroup,
+  PreparationError,
+  planDependencies,
+  planProbes,
+  runtimeProfile,
+} from "@compatlab/engine";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
 import { allowedAssertion } from "../assertions/policy.js";
 import { refreshWorkerAvailability } from "../availability.js";
 import { type CatalogDatabase, type CatalogTransaction, catalogTransaction } from "../database.js";
 import { allowedSelection } from "../policy.js";
 import { aggregationFailureAt, queueFinalReports } from "../reports/aggregate.js";
 import {
+  blocks,
   jobs,
   matrixMembers,
   preparations,
@@ -65,6 +74,11 @@ export async function advanceScan(
     return;
   }
   if (scan.deadlineAt && scan.deadlineAt <= now) {
+    // Dependency loads run last. Running out of time for them must not discard the main results.
+    if (scan.plan?.dependencies && !(await unfinishedRuns(tx, scan.id, false))) {
+      await finishQueued(tx, scan.id, "scan_deadline");
+      return startAggregation(tx, scan.id);
+    }
     await tx
       .update(scans)
       .set({
@@ -129,14 +143,16 @@ export async function advanceScan(
       .innerJoin(runtimeImages, eq(runtimeImages.id, matrixMembers.imageId))
       .where(eq(matrixMembers.matrixId, scan.matrixId))
       .orderBy(matrixMembers.position);
+    const profiles = images.map((image) => runtimeProfile(image.profileId));
+    const dependencies = scan.assertionRevisionId
+      ? []
+      : planDependencies(await allowedDependencies(tx, prep.metadata), profiles);
     let plan: ProbePlan;
     try {
-      plan = storableText(
-        planProbes(
-          Buffer.from(JSON.stringify(prep.installedManifest)),
-          images.map((image) => runtimeProfile(image.profileId)),
-        ),
-      );
+      plan = storableText({
+        ...planProbes(Buffer.from(JSON.stringify(prep.installedManifest)), profiles),
+        ...(dependencies.length ? { dependencies } : {}),
+      });
     } catch (error) {
       if (!(error instanceof PreparationError)) throw error;
       await tx
@@ -204,6 +220,22 @@ export async function advanceScan(
             });
         }
     }
+    for (const image of images)
+      for (const mode of ["esm", "commonjs"] as const) {
+        if (!dependencyEntries(plan, image.profileId, mode).length) continue;
+        const [run] = await tx
+          .insert(runs)
+          .values({
+            scanId: scan.id,
+            matrixId: scan.matrixId,
+            imageId: image.id,
+            probeGroup: "dependencies",
+            mode,
+          })
+          .onConflictDoNothing()
+          .returning({ id: runs.id });
+        if (run) await tx.insert(jobs).values({ kind: "run", runId: run.id, scanId: scan.id });
+      }
     if (scan.assertionRevisionId)
       for (const image of images) {
         const [run] = await tx
@@ -221,20 +253,47 @@ export async function advanceScan(
         if (run) await tx.insert(jobs).values({ kind: "run", runId: run.id, scanId: scan.id });
       }
   }
-  if (prep.state === "ready") {
-    const pending = (
-      await tx.execute<{ count: number }>(
-        sql`SELECT count(*)::int AS count FROM jobs WHERE scan_id=${scan.id} AND kind='run' AND state<>'finished'`,
-      )
-    ).rows[0]?.count;
-    if (pending) return;
-  }
+  if (prep.state === "ready" && (await unfinishedRuns(tx, scan.id, true))) return;
+  return startAggregation(tx, scan.id);
+}
+async function startAggregation(tx: CatalogTransaction, scanId: string) {
   await tx
     .update(scans)
     .set({ state: "aggregating", progressRevision: sql`${scans.progressRevision}+1` })
-    .where(eq(scans.id, scan.id));
-  await tx.insert(jobs).values({ kind: "aggregation", scanId: scan.id }).onConflictDoNothing();
-  return "aggregation";
+    .where(eq(scans.id, scanId));
+  await tx.insert(jobs).values({ kind: "aggregation", scanId }).onConflictDoNothing();
+  return "aggregation" as const;
+}
+async function unfinishedRuns(tx: CatalogTransaction, scanId: string, dependencies: boolean) {
+  const result = await tx.execute<{ count: number }>(sql`
+    SELECT count(*)::int AS count FROM jobs j JOIN runs r ON r.id=j.run_id
+    WHERE j.scan_id=${scanId} AND j.kind='run' AND j.state<>'finished'
+      ${dependencies ? sql`` : sql`AND r.probe_group<>'dependencies'`}`);
+  return result.rows[0]?.count ?? 0;
+}
+const preparedDependencies = z.object({
+  dependencies: z
+    .array(z.object({ integrity: z.string(), manifest: z.record(z.string(), z.unknown()) }))
+    .default([]),
+});
+async function allowedDependencies(tx: CatalogTransaction, metadata: unknown) {
+  const { dependencies } = preparedDependencies.parse(metadata ?? {});
+  if (!dependencies.length) return [];
+  const blocked = await tx
+    .select({ name: blocks.subject })
+    .from(blocks)
+    .where(
+      and(
+        eq(blocks.scope, "package"),
+        isNull(blocks.revokedAt),
+        inArray(
+          blocks.subject,
+          dependencies.map(({ manifest }) => String(manifest.name)),
+        ),
+      ),
+    );
+  const names = new Set(blocked.map(({ name }) => name));
+  return dependencies.filter(({ manifest }) => !names.has(String(manifest.name)));
 }
 async function finishQueued(tx: CatalogTransaction, scanId: string, classification: string) {
   await tx

@@ -15,6 +15,9 @@ import {
 } from "@compatlab/contracts";
 import {
   confirmationCandidates,
+  dependencyConfirmationCandidates,
+  dependencyEntries,
+  hoistedDependencies,
   parseInstalledManifest,
   validateLock,
   verifyAssertionEvidence,
@@ -71,11 +74,11 @@ export async function submitJobResult(
     const result = submission.result;
     if (result.kind === "failure") await acceptFailure(tx, row, result, now, digest);
     else {
-      if ((result.kind === "assertion" ? "run" : result.kind) !== row.job.kind)
+      if ((result.kind === "preparation" ? result.kind : "run") !== row.job.kind)
         throw new SchedulingError("invalid_result", "Result kind differs from the job.");
       if (result.kind === "preparation") await acceptPreparation(tx, row.preparation, result);
       else if (result.kind === "assertion") await acceptAssertion(tx, row, result.evidence, now);
-      else await acceptRun(tx, row, result.evidence, now);
+      else await acceptRun(tx, row, result, now);
       await tx
         .update(jobs)
         .set({
@@ -166,9 +169,10 @@ async function acceptPreparation(
     .where(eq(packageVersions.id, prep.artifactId));
   if (!artifact) throw new Error("Preparation artifact missing.");
   const lock = Buffer.from(result.lockBase64, "base64");
+  const locked = validateLock(lock, artifact);
   if (
     lock.toString("base64") !== result.lockBase64 ||
-    validateLock(lock, artifact).digest !== result.snapshot.lockDigest ||
+    locked.digest !== result.snapshot.lockDigest ||
     result.snapshot.profileRevision !== prep.profileRevision ||
     result.snapshot.installerImage !== PREPARATION_INSTALLER_IMAGE
   )
@@ -181,6 +185,14 @@ async function acceptPreparation(
     staticObservations: result.staticObservations,
     installed: result.installed,
     omittedOptional: result.omittedOptional,
+    ...(result.dependencies
+      ? {
+          dependencies: lockedManifests(
+            result.dependencies,
+            hoistedDependencies(locked.dependencies, result.installed, artifact.name),
+          ),
+        }
+      : {}),
   };
   parseBoundedJson(Buffer.from(JSON.stringify(metadata)), 4 * 1024 ** 2);
   await tx
@@ -199,10 +211,23 @@ async function acceptPreparation(
     })
     .where(eq(preparations.id, prep.id));
 }
+function lockedManifests(
+  manifests: readonly Record<string, unknown>[],
+  dependencies: ReturnType<typeof hoistedDependencies>,
+) {
+  const locked = new Map(dependencies.map((dependency) => [dependency.name, dependency]));
+  return manifests.map((manifest) => {
+    const dependency = typeof manifest.name === "string" ? locked.get(manifest.name) : undefined;
+    if (!dependency || manifest.version !== dependency.version)
+      throw new SchedulingError("invalid_result", "A dependency differs from the prepared lock.");
+    locked.delete(dependency.name);
+    return { integrity: dependency.integrity, manifest };
+  });
+}
 async function acceptRun(
   tx: CatalogTransaction,
   row: AttemptRow,
-  evidence: ProbeGroupResult,
+  { kind, evidence }: Extract<JobResult, { kind: "run" | "dependencies" }>,
   now: Date,
 ) {
   if (!row.job.runId || !row.scan.plan)
@@ -217,13 +242,18 @@ async function acceptRun(
     throw new SchedulingError("invalid_result", "Automatic run identity missing.");
   const plan = row.scan.plan.runtimes.find((candidate) => candidate.profileId === run.profileId);
   if (!plan) throw new SchedulingError("invalid_result", "Run profile differs from the plan.");
-  const entries = (run.run.probeGroup === "root" ? [plan.root] : plan.entries)
-    .filter((entry) => entry[run.run.mode].applicable)
-    .map((entry) => entry.specifier);
+  const { probeGroup, mode } = run.run;
+  const dependencies = probeGroup === "dependencies";
+  const entries = dependencies
+    ? dependencyEntries(row.scan.plan, run.profileId, mode)
+    : (probeGroup === "root" ? [plan.root] : plan.entries)
+        .filter((entry) => entry[mode].applicable)
+        .map((entry) => entry.specifier);
   if (
+    dependencies !== (kind === "dependencies") ||
     evidence.profileId !== run.profileId ||
-    evidence.group !== run.run.probeGroup ||
-    evidence.mode !== run.run.mode ||
+    evidence.group !== (dependencies ? "subpaths" : probeGroup) ||
+    evidence.mode !== mode ||
     evidence.method !== (evidence.group === "root" ? "fresh_root_v2" : "sequential_batch_v2") ||
     !isDeepStrictEqual(entries, evidence.entries)
   )
@@ -236,7 +266,7 @@ async function acceptRun(
     !!row.scan.assertionRevisionId,
   );
   parseBoundedJson(bytes, budget.maxEvidenceBytes);
-  verifyEvidence(evidence);
+  verifyEvidence(evidence, dependencies);
   const logs = [
     ...evidence.sessions.map((session) => ({ probeId: session.probeId, ...session.logs })),
     ...(evidence.confirmations ?? []).map(({ index, session }) => ({
@@ -277,7 +307,7 @@ async function acceptRun(
     })
     .where(eq(runs.id, run.run.id));
 }
-export function verifyEvidence(evidence: ProbeGroupResult): void {
+export function verifyEvidence(evidence: ProbeGroupResult, dependencies = false): void {
   const observations: ProbeGroupResult["observations"] = [];
   const interruptions: ProbeGroupResult["interruptions"] = [];
   let next = 0;
@@ -345,13 +375,17 @@ export function verifyEvidence(evidence: ProbeGroupResult): void {
     !isDeepStrictEqual(coverage, evidence.coverage)
   )
     throw new SchedulingError("invalid_result", "Evidence summary differs from its checkpoints.");
-  verifyConfirmations(evidence);
+  verifyConfirmations(
+    evidence,
+    dependencies
+      ? dependencyConfirmationCandidates(evidence)
+      : [...confirmationCandidates(evidence).keys()],
+  );
 }
-function verifyConfirmations(evidence: ProbeGroupResult): void {
+function verifyConfirmations(evidence: ProbeGroupResult, candidates: readonly number[]): void {
   if (!evidence.confirmations) return;
   if (evidence.group !== "subpaths")
     throw new SchedulingError("invalid_result", "Root probes are not confirmed separately.");
-  const candidates = [...confirmationCandidates(evidence).keys()];
   const probeIds = new Set(evidence.sessions.map((session) => session.probeId));
   for (const [position, { index, session }] of evidence.confirmations.entries()) {
     const specifier = evidence.entries[index];
