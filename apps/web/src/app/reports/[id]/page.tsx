@@ -21,6 +21,7 @@ import {
   packageUrl,
 } from "../../../components/labels";
 import { NonPassingEntries } from "../../../components/non-passing-entries";
+import { ProjectLink } from "../../../components/project-link";
 import { RuntimeMatrix } from "../../../components/runtime-matrix";
 import { SectionNavigation } from "../../../components/section-navigation";
 import { SelectedEntry } from "../../../components/selected-entry";
@@ -97,6 +98,7 @@ export default async function ReportPage({
           </p>
         </div>
         <div className="actions">
+          <ProjectLink />
           <a className="button secondary" href={`${base}/json`}>
             Download JSON
           </a>

@@ -2,6 +2,7 @@ import { findOtherPackageReports } from "@compatlab/catalog/web";
 import { packageResponseSchema } from "@compatlab/contracts";
 import { readError } from "../../components/labels";
 import { PackageEvidence } from "../../components/package-evidence";
+import { ProjectLink } from "../../components/project-link";
 import { VersionPicker } from "../../components/version-picker";
 import { publicRead, webRuntime } from "../../server/runtime";
 import { recordPageUsage } from "../../server/usage";
@@ -55,6 +56,7 @@ export default async function PackagePage({
       <p className="eyebrow">Published npm artifact</p>
       <h1 className="package-title">{pkg.name}</h1>
       <p className="lede">{pkg.description}</p>
+      <ProjectLink />
       <div className="metadata-row">
         <span className="mono">Version {pkg.version}</span>
         {pkg.repositoryUrl && (

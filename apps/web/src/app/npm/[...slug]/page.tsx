@@ -11,6 +11,7 @@ import {
   packageUrl,
 } from "../../../components/labels";
 import { PackageOverview } from "../../../components/package-overview";
+import { ProjectLink } from "../../../components/project-link";
 import { RuntimeMatrix } from "../../../components/runtime-matrix";
 import { plannedCoverageSummary, versionPageAnswer } from "../../../server/compatibility-copy";
 import { badgeAvailable, badgeGroupCount, badgeMarkdown } from "../../../server/loading-badge";
@@ -91,6 +92,7 @@ export default async function PackageEvidencePage(props: Props) {
         loading. Test the calls your application makes separately.
       </p>
       <p className="muted">Observed {observedDate(summary.observedAt)} · Linux amd64 / glibc</p>
+      <ProjectLink />
       {!available.matchesCurrentMatrix && (
         <aside className="notice warning">
           <strong>Earlier execution environment</strong>
