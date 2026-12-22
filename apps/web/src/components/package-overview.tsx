@@ -10,6 +10,7 @@ import {
   packageOverviewPath,
   packageUrl,
 } from "./labels";
+import { ProjectLink } from "./project-link";
 import { RuntimeMatrix } from "./runtime-matrix";
 
 const migrationChecks = new Map([
@@ -62,6 +63,7 @@ export async function PackageOverview({ overview }: { overview: Overview }) {
       <h1 className="package-title">{name} compatibility</h1>
       <p className="lede">{versionPageAnswer(summary)}</p>
       <p className="muted">Observed {observedDate(summary.observedAt)} · Linux amd64 / glibc</p>
+      <ProjectLink />
       {!available.matchesCurrentMatrix && (
         <p className="notice warning">
           Earlier execution environment. Check the runtime versions below against your own.
@@ -139,7 +141,6 @@ export async function PackageOverview({ overview }: { overview: Overview }) {
           you deploy.
         </p>
         <div className="actions">
-          <a href="/scan">Check a lockfile locally</a>
           <a href={packageUrl(name)}>Choose another version or request a scan</a>
         </div>
       </section>

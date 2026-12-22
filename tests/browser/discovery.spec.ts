@@ -59,6 +59,28 @@ test.beforeEach(async ({ request }) => {
   await fixture(request, "reset");
 });
 
+test("offers local project checks near package and report headings", async ({ page, request }) => {
+  const { scanId } = await (await fixture(request, "earlier-environment")).json();
+  await page.goto(`/scans/${scanId}`);
+  await finish(page, request);
+  const before = await (await fixture(request, "counts")).json();
+  for (const path of [
+    page.url(),
+    "/packages?name=compatlab-browser-fixture&version=1.0.0",
+    "/npm/compatlab-browser-fixture",
+    "/npm/compatlab-browser-fixture/1.0.0",
+  ]) {
+    await page.goto(path);
+    const link = page.getByRole("main").getByRole("link", { name: "Check your project locally" });
+    await expect(link).toHaveAttribute("href", "/scan");
+    await expect(link).toBeInViewport();
+    await expectResponsiveLayout(page);
+  }
+  await page.getByRole("link", { name: "Check your project locally" }).click();
+  await expect(page.locator("#project-file")).toBeVisible();
+  expect(await (await fixture(request, "counts")).json()).toEqual(before);
+});
+
 test("finds earlier environment reports without requesting new work", async ({
   page,
   request,
