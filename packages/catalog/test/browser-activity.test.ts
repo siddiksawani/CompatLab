@@ -108,6 +108,10 @@ it("limits project signals to one coarse outcome and honors privacy controls", a
     { ...check, page: "other" },
     { ...check, dependencies: ["private"] },
     { ...check, count: 1 },
+    { ...check, actions: ["project_entry"] },
+    { ...check, actions: ["project_file_error"], message: "private" },
+    { ...check, actions: ["project_file_selected"], filename: "private" },
+    { ...event, actions: ["project_example"] },
   ])
     expect((await api(request(bad))).status).toBe(400);
   expect((await api(request(check, { "sec-gpc": "1" }))).status).toBe(204);
@@ -115,4 +119,22 @@ it("limits project signals to one coarse outcome and honors privacy controls", a
   expect(record).not.toHaveBeenCalled();
   expect((await api(request(check))).status).toBe(204);
   expect(record).toHaveBeenCalledWith(check);
+});
+
+it("accepts scanner entry and attempt categories only on their respective pages", async () => {
+  const record = vi.fn(async () => {});
+  const api = createBrowserActivityApi(config, record);
+  for (const page of ["home", "package", "report", "other"]) {
+    expect((await api(request({ ...event, page, actions: ["project_entry"] }))).status).toBe(204);
+  }
+  const attempt = {
+    ...event,
+    page: "project",
+    actions: ["project_example", "project_file_selected", "project_file_error"],
+  };
+  expect((await api(request(attempt))).status).toBe(204);
+  expect(record).toHaveBeenCalledWith(attempt);
+  await api(request(attempt, { dnt: "1" }));
+  await api(request(attempt, { "sec-gpc": "1" }));
+  expect(record).toHaveBeenCalledTimes(5);
 });

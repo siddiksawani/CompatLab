@@ -17,6 +17,7 @@ export const browserActionSchema = z.enum([
   "version_selected",
   "evidence_opened",
   "share_copied",
+  "project_entry",
 ]);
 export type BrowserAction = z.infer<typeof browserActionSchema>;
 export function activityPage(path: string) {
@@ -67,6 +68,7 @@ export const browserActivitySchema = z
       actions.every(
         (action) =>
           action === "page_view" ||
+          action === "project_entry" ||
           (action === "search" && page === "home") ||
           (action === "version_selected" && page === "package") ||
           (["evidence_opened", "share_copied"].includes(action) && page === "report"),

@@ -68,6 +68,12 @@ test("browser actions send only fixed categories and do not start work", async (
   await page.getByRole("button", { name: "Copy report link", exact: true }).click();
   await expect(page.getByText("Copied.", { exact: true })).toBeVisible();
   await expect.poll(() => saw("share_copied", "report")).toBe(true);
+  const checker = page.locator('footer a[href="/scan"]');
+  await checker.evaluate((link) =>
+    link.addEventListener("click", (event) => event.preventDefault()),
+  );
+  await checker.click();
+  await expect.poll(() => saw("project_entry", "report")).toBe(true);
   const serialized = JSON.stringify(signals);
   expect(serialized).not.toContain("compatlab-browser-fixture");
   expect(serialized).not.toContain(reportPath);

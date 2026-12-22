@@ -62,8 +62,20 @@ export function BrowserActivity() {
       if (form instanceof HTMLFormElement && form.dataset.browserActivity === "version_selected")
         recordBrowserAction("version_selected");
     };
+    const enterProject = (event: MouseEvent) => {
+      if (
+        location.pathname !== "/scan" &&
+        event.target instanceof Element &&
+        event.target.closest('a[href="/scan"]')
+      )
+        recordBrowserAction("project_entry");
+    };
+    document.addEventListener("click", enterProject, true);
     document.addEventListener("submit", submit, true);
-    return () => document.removeEventListener("submit", submit, true);
+    return () => {
+      document.removeEventListener("click", enterProject, true);
+      document.removeEventListener("submit", submit, true);
+    };
   }, []);
   return <ActivitySignal action="page_view" />;
 }

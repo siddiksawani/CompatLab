@@ -14,6 +14,9 @@ import {
 // Derive the shared check counter here so a client cannot submit it independently.
 const projectAction = z.enum([
   "page_view",
+  "project_example",
+  "project_file_selected",
+  "project_file_error",
   "project_all",
   "project_partial",
   "project_none",
@@ -24,7 +27,7 @@ const projectEvent = z
   .strictObject({
     ...browserActivitySchema.shape,
     page: z.literal("project"),
-    actions: z.array(projectAction).min(1).max(3),
+    actions: z.array(projectAction).min(1).max(6),
   })
   .refine(
     ({ actions }) =>
