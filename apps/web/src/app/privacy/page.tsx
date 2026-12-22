@@ -51,18 +51,19 @@ export default function Privacy() {
       <h2 id="retention">Retention</h2>
       <p>
         With JavaScript enabled, the website sends first-party signals for visible page views,
-        searches, version selections, opened evidence and successful share-link copies. For a
-        selected project file, the first successful comparison sends an all, some or no exact
-        matches category. Opening an exact match sends a separate signal. Examples and filter
-        changes are excluded. These signals contain no file name, contents or dependency counts.
-        Only fixed action and page categories, a coarse document-referrer group, a voluntary
-        research flag and an automation flag are sent. No search text, package name, report ID, full
-        URL, clipboard content, cookie or visitor/session identifier is sent with these signals. We
-        honor browser Global Privacy Control and Do Not Track signals.
+        searches, version selections, opened evidence and successful share-link copies. We count
+        clicks to the project checker, example use, file selections and file errors separately. The
+        first successful comparison of a selected file sends an all, some or no exact matches
+        category. Opening an exact match sends a separate signal. Examples and filter changes do not
+        count as checks. We send no error details, file names, contents or dependency counts. Only
+        fixed action and page categories, a coarse document-referrer group, a voluntary research
+        flag and an automation flag are sent. No search text, package name, report ID, full URL,
+        clipboard content, cookie or visitor/session identifier is sent with these signals. We honor
+        browser Global Privacy Control and Do Not Track signals.
       </p>
       <p>
         These categories count at most once per shared ten-minute window across visitors and
-        replicas, expire after 30 UTC days and are limited to 504 possible rows per day. Collection
+        replicas, expire after 30 UTC days and are limited to 756 possible rows per day. Collection
         is best effort; blocked scripts, network errors and rate limits can lose signals. Research
         and automation flags can be incomplete or forged. An unflagged signal is not proof of a
         human, a conversion or a useful visit. The receiver briefly uses a rotating keyed network

@@ -45,7 +45,10 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
     // Count the first comparison only. An example, a stale read or a filter change is not a check.
     if (!fileRead || fileRead !== sequence.current || fileRead === measured.current) return;
     measured.current = fileRead;
-    if (!result?.matches) return;
+    if (!result?.matches) {
+      recordBrowserAction("project_file_error");
+      return;
+    }
     recordBrowserAction(
       !result.matches.length
         ? "project_none"
@@ -66,8 +69,10 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
   }
   async function read(input: File) {
     reset();
+    recordBrowserAction("project_file_selected");
     const request = sequence.current;
     if (input.size > maxInputBytes) {
+      recordBrowserAction("project_file_error");
       setError("Choose a file up to 4 MiB.");
       return;
     }
@@ -78,15 +83,20 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
       setFileRead(request);
       setText(data);
     } catch {
-      if (request === sequence.current) setError("Couldn’t read that file. Try another file.");
+      if (request === sequence.current) {
+        recordBrowserAction("project_file_error");
+        setError("Couldn’t read that file. Try another file.");
+      }
     }
   }
   function example() {
     const sample = reports.find((item) => item.name === "express") ?? reports[0];
-    if (sample)
+    if (sample) {
+      recordBrowserAction("project_example");
       reset(
         JSON.stringify({ dependencies: { [sample.name]: sample.version, typescript: "^5.0.0" } }),
       );
+    }
   }
   const message = error || result?.error;
   return (
@@ -127,9 +137,9 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
         <p className="fine" id="scan-limits">
           Up to 4 MiB and 5,000 entries. No upload, installs or new scans. This page downloaded{" "}
           {catalog.limited ? "a partial catalog of " : ""}
-          {reports.length} public version summaries. We count whether all, some or none of the
-          entries match and when you open an exact match. Names, versions and counts stay out of
-          these <a href="/privacy#retention">activity signals</a>.
+          {reports.length} public version summaries. We count example use, file selections, errors,
+          match coverage and exact report opens. File contents, names, versions and counts stay out
+          of these <a href="/privacy#retention">activity signals</a>.
         </p>
       </div>
       <noscript>Enable JavaScript to compare your file locally.</noscript>

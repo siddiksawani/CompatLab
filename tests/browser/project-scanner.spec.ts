@@ -122,7 +122,10 @@ test("matches installed dependencies and links the package that loaded them", as
   await expect(page.locator("#dependencies")).toBeInViewport();
 });
 
-test("only successful file comparisons send coarse project signals", async ({ page, request }) => {
+test("distinguishes example use, file attempts and successful comparisons without sending file details", async ({
+  page,
+  request,
+}) => {
   await fixture(request, "reset");
   await requestScan(page, "compatlab-browser-fixture");
   await finish(page, request, "execute-mixed");
@@ -149,6 +152,7 @@ test("only successful file comparisons send coarse project signals", async ({ pa
   await expect.poll(() => actions).toEqual(["page_view"]);
   await page.getByRole("button", { name: "Try an example" }).click();
   await expect(page.getByText("Needs an exact version")).toBeVisible();
+  await expect.poll(() => actions).toEqual(["page_view", "project_example"]);
   const choose = (contents: string) =>
     page.locator("#project-file").setInputFiles({
       name: "private-canary.json",
@@ -157,19 +161,19 @@ test("only successful file comparisons send coarse project signals", async ({ pa
     });
   await choose("{");
   await expect(page.locator(".scan").getByRole("alert")).toContainText("JSON");
-  expect(actions).toEqual(["page_view"]);
+  const attempts = ["page_view", "project_example", "project_file_selected", "project_file_error"];
+  await expect.poll(() => actions.slice().sort()).toEqual(attempts.slice().sort());
+  actions.length = 0;
   const dependencies = { "compatlab-browser-fixture": "1.0.0" };
   const devDependencies = { "@local/private-canary": "1.2.3" };
   await choose(JSON.stringify({ dependencies, devDependencies }));
-  await expect.poll(() => actions).toEqual(["page_view", "project_partial"]);
+  await expect.poll(() => actions).toEqual(["project_partial"]);
   await page.getByLabel("Include dev dependencies").uncheck();
   await expect(page.getByText("1 exact match · 0 unmatched")).toBeVisible();
   await choose(JSON.stringify({ dependencies: devDependencies }));
-  await expect.poll(() => actions).toEqual(["page_view", "project_partial", "project_none"]);
+  await expect.poll(() => actions).toEqual(["project_partial", "project_none"]);
   await choose(JSON.stringify({ dependencies }));
-  await expect
-    .poll(() => actions)
-    .toEqual(["page_view", "project_partial", "project_none", "project_all"]);
+  await expect.poll(() => actions).toEqual(["project_partial", "project_none", "project_all"]);
   const link = page.locator(".scan-list a");
   await link.evaluate((el) => el.addEventListener("click", (event) => event.preventDefault()));
   await link.click();

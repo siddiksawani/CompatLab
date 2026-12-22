@@ -192,8 +192,13 @@ Release directories and images are retained for diagnosis and rollback. Inspect 
 from server evidence reads. The fixed page/action pairs are page views on home/package/report/project/other,
 search on home, version selection on package, and evidence opens/share copies on report pages.
 Rows retain only day, categories, coarse document-referrer source, voluntary research marker,
-automation flag and shared ten-minute windows, for 30 UTC days (at most 504 rows/day).
-On /scan, project_checked counts windows with a successful file comparison. The first
+automation flag and shared ten-minute windows, for 30 UTC days (at most 756 rows/day).
+project_entry counts clicks on /scan links grouped by the originating page category outside
+the checker. Compare these with project page_view windows, which also include direct arrivals.
+On /scan, project_example counts example use and project_file_selected counts file choices.
+project_file_error covers oversized, unreadable, empty and invalid files on the initial attempt.
+No filenames, sizes, error text, package names or dependency counts enter those signals.
+project_checked counts windows with a successful file comparison. The first
 comparison of each file contributes project_all, project_partial or project_none according
 to exact matches in the downloaded catalog. Outcomes can overlap within a window across
 files, so do not sum them to count checks. project_report_opened captures clicks on exact

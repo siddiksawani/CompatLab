@@ -74,3 +74,26 @@ it("deduplicates project checks even across different coverage outcomes", async 
     catalog.pool.query("UPDATE browser_activity SET page='home' WHERE action='project_none'"),
   ).rejects.toThrow(/check constraint/);
 });
+
+it("counts scanner attempts separately without turning them into completed checks", async () => {
+  const record = browserActivityRecorder(catalog.db);
+  const source = { source: "github", research: true, automated: true } as const;
+  await record({ ...source, page: "report", actions: ["project_entry"] });
+  for (let i = 0; i < 2; i++) {
+    await record({
+      ...source,
+      page: "project",
+      actions: ["project_example", "project_file_selected", "project_file_error"],
+    });
+  }
+  const rows = (await browserActivity(catalog.db)).activity.filter(
+    (row) => row.source === "github",
+  );
+  expect(rows.map((row) => row.action).sort()).toEqual([
+    "project_entry",
+    "project_example",
+    "project_file_error",
+    "project_file_selected",
+  ]);
+  expect(rows.every((row) => row.windows === 1)).toBe(true);
+});
