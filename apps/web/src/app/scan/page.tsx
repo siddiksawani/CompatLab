@@ -6,7 +6,7 @@ import { pageMetadata } from "../../server/metadata";
 
 export const metadata = pageMetadata(
   "npm compatibility checker for Node.js, Bun and Deno",
-  "Check package.json, package-lock.json or pnpm-lock.yaml against exact-version import and require results. Paste text, choose a file or try an example. No upload required.",
+  "Check npm, pnpm, Bun and Yarn lockfiles against exact-version import and require results. Paste text, choose a file or try an example. No upload required.",
   "/scan",
 );
 
@@ -26,6 +26,12 @@ export default function ScanPage() {
       </p>
       <ProjectChecker />
       <h2>How to use the results</h2>
+      <p>
+        Use text <code>bun.lock</code> or <code>yarn.lock</code> (Classic or modern Yarn) to compare
+        the whole lockfile, including development packages. The checker does not read binary
+        bun.lockb files. A lockfile can include optional packages that are absent from your
+        installed tree.
+      </p>
       <p>
         Use <code>pnpm-lock.yaml</code> (lockfile 6 or 9) or <code>package-lock.json</code> for
         exact versions, including transitive dependencies. For pnpm we follow dependencies and

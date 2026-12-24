@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { wholeLock } from "./additional-locks";
 import { recordBrowserAction } from "./browser-activity";
 import { labels } from "./labels";
 import { decodeCatalog, type ProjectCatalog, type ProjectReport } from "./project-catalog";
@@ -46,6 +47,7 @@ export function ProjectScanner({
   const file = useRef<HTMLInputElement>(null);
   const paste = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const format = useMemo(() => wholeLock(text), [text]);
   const result = useMemo(() => compare(text, dev, reports), [text, dev, reports]);
   const matches = useMemo(() => {
     const failed = (report: ProjectReport) =>
@@ -157,13 +159,13 @@ export function ProjectScanner({
     <>
       <div className="scan-input">
         <label htmlFor="project-file">
-          <strong>Choose package.json, package-lock.json or pnpm-lock.yaml</strong>
+          <strong>Choose package.json or an npm, pnpm, Bun or Yarn lockfile</strong>
         </label>
         <input
           type="file"
           id="project-file"
           ref={file}
-          accept=".json,.yaml,.yml,application/json"
+          accept=".json,.yaml,.yml,.lock,application/json"
           aria-describedby="scan-limits"
           onChange={(event) => {
             const item = event.currentTarget.files?.[0];
@@ -172,9 +174,7 @@ export function ProjectScanner({
         />
         <details className="scan-paste">
           <summary>Paste file contents instead</summary>
-          <label htmlFor="project-json">
-            package.json, pnpm-lock.yaml or package-lock.json contents
-          </label>
+          <label htmlFor="project-json">Manifest or lockfile contents</label>
           <textarea
             ref={paste}
             id="project-json"
@@ -196,11 +196,17 @@ export function ProjectScanner({
           <label>
             <input
               type="checkbox"
-              checked={dev}
+              disabled={!!format}
+              checked={format ? true : dev}
               onChange={(event) => setDev(event.target.checked)}
             />{" "}
             Include dev dependencies
           </label>
+          {format && (
+            <p className="fine">
+              Showing the whole {format} lockfile, including development packages.
+            </p>
+          )}
           {(text || error) && (
             <button className="secondary" type="button" onClick={() => reset()}>
               Clear
@@ -208,7 +214,8 @@ export function ProjectScanner({
           )}
         </div>
         <p className="fine" id="scan-limits">
-          For exact versions, use a lockfile. Up to 4 MiB and 5,000 entries. No uploads or installs.
+          For exact versions use package-lock.json, pnpm-lock.yaml, bun.lock or yarn.lock. Up to 4
+          MiB and 5,000 entries. No uploads or installs.
         </p>
         <details>
           <summary>Coverage and privacy</summary>
