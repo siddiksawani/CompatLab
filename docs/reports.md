@@ -57,3 +57,9 @@ The CLI validates the descriptor and lock digest, uses the retained exact artifa
 ## Validation
 
 Unit tests cover taxonomy, coverage, interruption, malicious error codes and display bounds. PostgreSQL tests cover concurrent aggregation, terminal reports, immutable diagnostics, reclassification, variable matrices, invalidation/ETags, ownership, expiry and downloads. The Linux orchestration gate verifies stored classification and downloads after a real worker crash/restart; the engine gate executes downloaded-format reproduction inputs with an explicit lock under runsc.
+
+## Local comparison catalog
+
+`GET /api/v1/project-catalog` accepts no query parameters. It returns schemaVersion 1, a limited flag, runtime groups, reports and dependencies. The browser embeds the same public selection. Clients can request gzip and revalidate a saved response with If-None-Match. Never reuse it as current after a failed revalidation. The server rechecks selected report IDs, version integrity and active exclusions in one database snapshot before using precomputed rows. A change causes a rebuild. No project names or file data are needed.
+
+Each report has a zero-based runtimes group index. Each dependency tuple contains name, version, the zero-based parent report index and results. Each runtime contributes two characters in order, import then require. Codes are p (pass), a (partial), f (fail), i (inconclusive), u (unsupported), n (not applicable), e (infrastructure error) and - (no result). Dependency evidence describes loading in the parent installation. The limited flag means the selection was truncated. An absent row is unknown.

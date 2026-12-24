@@ -1,6 +1,7 @@
 import { encodeOutcomes, type ProjectCatalog } from "../components/project-catalog";
 import { projectSummaries } from "./discovery";
 
+let cached: { revision: string; catalog: ProjectCatalog } | undefined;
 let active: ReturnType<typeof loadCatalog> | undefined;
 
 export function projectCatalog() {
@@ -11,7 +12,12 @@ export function projectCatalog() {
 }
 
 async function loadCatalog(): Promise<ProjectCatalog> {
-  const { entries, dependencies, limited } = await projectSummaries();
+  const selected = await projectSummaries(cached?.revision);
+  if (!selected) {
+    if (!cached) throw new Error("Missing catalog revision.");
+    return cached.catalog;
+  }
+  const { entries, dependencies, limited } = selected.data;
   const runtimes = new Map<string, number>();
   const catalog: ProjectCatalog = { runtimes: [], reports: [], dependencies: [], limited };
   const positions = new Map<string, number>();
@@ -50,6 +56,7 @@ async function loadCatalog(): Promise<ProjectCatalog> {
       results(catalog.runtimes[parent.runtimes] ?? [], loads),
     ]);
   }
+  cached = { revision: selected.revision, catalog };
   return catalog;
 }
 

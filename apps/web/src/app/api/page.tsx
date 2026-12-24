@@ -31,6 +31,12 @@ export default function ApiGuide() {
         <a href="/llms.txt">Agent reading guide</a>
       </p>
       <h2 id="read">Find existing evidence</h2>
+      <p>
+        For local project checks, download the{" "}
+        <a href="/api/v1/project-catalog">versioned JSON catalog</a> in one request. Send the
+        previous ETag as If-None-Match to revalidate. The checker uses the same selection. No file
+        or package list is required.
+      </p>
       <ol>
         <li>
           Search with <code>GET /api/v1/search?q=express</code>.

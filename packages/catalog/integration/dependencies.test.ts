@@ -15,6 +15,7 @@ import {
   discoverProjectCatalog,
   invalidateReport,
   migrateCatalog,
+  projectSelectionRevision,
   readReport,
   readyWorker,
   reconcileCatalog,
@@ -269,7 +270,10 @@ describe("project catalog", () => {
         ["flaky", older.id],
       ]),
     );
+    const before = await projectSelectionRevision(catalog.db, matrixId);
+    expect(await projectSelectionRevision(catalog.db, matrixId)).toBe(before);
     await invalidateReport(catalog.db, newer.id, actor);
+    expect(await projectSelectionRevision(catalog.db, matrixId)).not.toBe(before);
     expect((await names()).get("@scope/first")).toBe(older.id);
   });
 
@@ -281,7 +285,10 @@ describe("project catalog", () => {
       { name: "changed-fixture", version: "1.0.0" },
     ]);
     expect((await names()).size).toBe(5);
+    const previous = await projectSelectionRevision(catalog.db, matrixId);
     await complete(worker, "direct-fixture", []);
+    const direct = await projectSelectionRevision(catalog.db, matrixId);
+    expect(direct).not.toBe(previous);
     const [pkg] = await catalog.db
       .insert(schema.packages)
       .values({ name: "changed-fixture" })
@@ -294,7 +301,10 @@ describe("project catalog", () => {
       tarballUrl: "https://registry.npmjs.org/changed-fixture/-/changed-fixture-1.0.0.tgz",
       manifest: {},
     });
+    const mismatch = await projectSelectionRevision(catalog.db, matrixId);
+    expect(mismatch).not.toBe(direct);
     await blockSubject(catalog.db, "package", "flaky", actor);
+    expect(await projectSelectionRevision(catalog.db, matrixId)).not.toBe(mismatch);
     expect(new Set((await names()).keys())).toEqual(new Set(["@scope/first", "esm-only"]));
   });
 

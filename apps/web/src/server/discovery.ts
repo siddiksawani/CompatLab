@@ -6,6 +6,7 @@ import {
   discoverRecentReports,
   discoverReportPreviews,
   discoverReports,
+  projectSelectionRevision,
   reportControlError,
 } from "@compatlab/catalog/web";
 import { webRuntime } from "./runtime";
@@ -95,12 +96,19 @@ export function escapeXml(value: string) {
     .replaceAll("'", "&apos;");
 }
 
-export async function projectSummaries() {
+export async function projectSummaries(previous?: string) {
   if (pending >= 2) throw new Error("Discovery is busy.");
   pending++;
   try {
     const { catalog, config } = webRuntime();
-    return await discoverProjectCatalog(catalog.db, config.matrixId);
+    return await catalog.db.transaction(
+      async (tx) => {
+        const revision = await projectSelectionRevision(tx, config.matrixId);
+        if (revision === previous) return null;
+        return { revision, data: await discoverProjectCatalog(tx, config.matrixId) };
+      },
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
   } finally {
     pending--;
   }
