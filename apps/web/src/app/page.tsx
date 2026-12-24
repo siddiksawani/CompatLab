@@ -2,6 +2,7 @@ import { searchResponseSchema } from "@compatlab/contracts";
 import { headers } from "next/headers";
 import { labels, readError } from "../components/labels";
 import { ReportPreviewCard } from "../components/report-preview";
+import { RuntimeLinks } from "../components/runtime-links";
 import { Search } from "../components/search";
 import {
   behaviorStudyArticle,
@@ -136,6 +137,9 @@ export default async function Home({
           </ul>
         </section>
       )}
+      <div className="page article-callout">
+        <RuntimeLinks />
+      </div>
       <section className="page article-callout" aria-labelledby="guides-title">
         <h2 id="guides-title">Troubleshoot a package</h2>
         <ul>

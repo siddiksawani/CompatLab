@@ -21,7 +21,17 @@ function compare(text: string, dev: boolean, reports: ProjectReport[]) {
   }
 }
 
-export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
+function includesRuntime(filter: string, label: string) {
+  return filter === "All runtimes" || label === filter || label.startsWith(`${filter} `);
+}
+
+export function ProjectScanner({
+  catalog,
+  target,
+}: {
+  catalog: ProjectCatalog;
+  target?: "Bun" | "Deno" | undefined;
+}) {
   const reports = useMemo(() => decodeCatalog(catalog), [catalog]);
   const [comparisonId, setComparisonId] = useState(0);
   const measured = useRef(0);
@@ -31,7 +41,7 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
   const [limit, setLimit] = useState(25);
   const [matchLimit, setMatchLimit] = useState(50);
   const [mode, setMode] = useState<"esm" | "commonjs">("esm");
-  const [runtime, setRuntime] = useState("All runtimes");
+  const [runtime, setRuntime] = useState<string>(target ?? "All runtimes");
   const sequence = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const paste = useRef<HTMLTextAreaElement>(null);
@@ -39,9 +49,7 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
   const result = useMemo(() => compare(text, dev, reports), [text, dev, reports]);
   const matches = useMemo(() => {
     const failed = (report: ProjectReport) =>
-      report.profiles.some(
-        (p) => (runtime === "All runtimes" || p.runtime === runtime) && p[mode] === "fail",
-      );
+      report.profiles.some((p) => includesRuntime(runtime, p.runtime) && p[mode] === "fail");
     return (result?.matches ?? [])
       .flatMap(({ report }) => (report ? [report] : []))
       .sort((a, b) => Number(failed(b)) - Number(failed(a)));
@@ -226,17 +234,17 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
               compare your dependencies locally.
             </p>
           )}
-          {result.matches.length > 0 && (
-            <>
-              <div className="actions scan-select">
-                <label>
-                  Runtime
-                  <select value={runtime} onChange={(event) => setRuntime(event.target.value)}>
-                    {["All runtimes", ...runtimes].map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
-                  </select>
-                </label>
+          {(result.matches.length > 0 || result.suggested > 0) && (
+            <div className="actions scan-select">
+              <label>
+                Runtime
+                <select value={runtime} onChange={(event) => setRuntime(event.target.value)}>
+                  {["All runtimes", ...runtimes, "Bun", "Deno"].map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              {result.matches.length > 0 && (
                 <label>
                   Root loading method
                   <select
@@ -247,7 +255,11 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
                     <option value="commonjs">require</option>
                   </select>
                 </label>
-              </div>
+              )}
+            </div>
+          )}
+          {result.matches.length > 0 && (
+            <>
               <p className="muted">
                 A match means this version was tested. Runtime results cover the selected root
                 loading method, with failed loads first. The full report includes all recorded
@@ -257,8 +269,8 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
               </p>
               <ul className="scan-list">
                 {matches.slice(0, matchLimit).map((report) => {
-                  const profiles = report.profiles.filter(
-                    (p) => runtime === "All runtimes" || p.runtime === runtime,
+                  const profiles = report.profiles.filter((p) =>
+                    includesRuntime(runtime, p.runtime),
                   );
                   return (
                     <li key={`${report.name}@${report.version}`}>
@@ -357,13 +369,18 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
                             {reference.current ? "Current matrix" : "Earlier matrix"} ·{" "}
                             {reference.observedAt ?? "Date unavailable"}
                           </div>
-                          {reference.profiles.map((profile) => (
-                            <div className="fine" key={profile.profileId}>
-                              {profile.runtime} · import{" "}
-                              {profile.esm ? labels[profile.esm] : "untested"} · require{" "}
-                              {profile.commonjs ? labels[profile.commonjs] : "untested"}
-                            </div>
-                          ))}
+                          {!reference.profiles.some((p) => includesRuntime(runtime, p.runtime)) && (
+                            <div>No observation for this runtime</div>
+                          )}
+                          {reference.profiles
+                            .filter((p) => includesRuntime(runtime, p.runtime))
+                            .map((profile) => (
+                              <div className="fine" key={profile.profileId}>
+                                {profile.runtime} · import{" "}
+                                {profile.esm ? labels[profile.esm] : "untested"} · require{" "}
+                                {profile.commonjs ? labels[profile.commonjs] : "untested"}
+                              </div>
+                            ))}
                         </div>
                       )}
                       {alternatives.length > 0 && (
