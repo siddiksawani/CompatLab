@@ -186,6 +186,23 @@ The worker restores retained snapshot mounts before reporting its ready inventor
 Release directories and images are retained for diagnosis and rollback. Inspect disk usage regularly. Remove an obsolete release only after checking it is neither `current`, `previous`, nor the installed `worker-release`; remove only its known project image digests. Never run a shared-host `docker system prune`.
 
 
+## Hosted dependency results
+
+The production inventory and the Linux corpus qualification both use
+`hostedWorkerCapabilities`. New eligible scans can publish root loading results
+for [installed dependencies](probe-execution.md#installed-dependencies). An older
+report keeps its original evidence. Reusing a report or snapshot does not
+guarantee fresh dependency results. The project checker prefers a package’s own
+report and identifies the parent for an inherited result.
+
+After deployment, check the active worker inventory for `dependency_loading_v1`,
+then inspect a newly prepared public report with eligible dependencies. Verify
+that its JSON includes separate dependency rows, its own runtime cells are
+unchanged in scope and the project checker links an inherited version back to
+that report. For rollback, retain a release with migration 0015 and readers
+that understand dependency results. Removing the capability stops new planning
+without rewriting stored reports.
+
 ## Lookup demand and curated coverage
 
 `sudo compatlab-admin browser-activity` reads first-party browser action categories separately
