@@ -1,4 +1,4 @@
-export const guides = [
+const earlierGuides = [
   {
     name: "sharp",
     version: "0.35.6",
@@ -103,7 +103,142 @@ if (!invalid.success) console.log(invalid.error.issues[0].path);`,
   },
 ].map((guide) => ({
   ...guide,
-  path: `/articles/${guide.slug}`,
   publishedAt: "2026-12-19",
+}));
+
+const loadingGuides = [
+  {
+    name: "@deepseek-ai/dsh-client-store",
+    version: "0.4.0-alpha.1",
+    slug: "dsh-client-store-missing-zustand-immer",
+    title: "Why dsh-client-store cannot find zustand or immer",
+    description:
+      "Trace a DeepSeek client store import failure across adjacent alpha builds and reproduce the missing dependencies outside the workspace.",
+    symptom:
+      "A clean install succeeds, then loading the client store fails on zustand/vanilla. Adding Zustand can expose a second missing import for Immer. Check the package that consumers install, since a workspace can supply both by accident.",
+    evidence:
+      "On Linux x64, 0.1.5-alpha.1 passed all eight root checks. Both 0.1.5-alpha.2 and 0.4.0-alpha.1 failed all eight across Node.js 24.21.0 and 26.10.0, Bun 1.4.2 and Deno 2.9.7. The overall report stays inconclusive because the src wildcard was outside coverage. Some failures lacked a diagnostic.",
+    report: "69035f04-3b19-436c-b539-95cac2e9910f",
+    inspect:
+      "Run npm ls @deepseek-ai/dsh-client-store zustand immer @deepseek-ai/cordis in a clean consumer. In separate copies of the 0.4.0-alpha.1 package we kept Cordis 4.2.2-alpha.3 fixed and restored the two development dependencies to the packed runtime manifest, one at a time and together. Install scripts stayed off.",
+    sample: `import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const name = "@deepseek-ai/dsh-client-store";
+for (const load of [() => import(name), () => require(name)]) {
+  try {
+    console.log(Object.keys(await load()));
+  } catch (error) {
+    console.error(error.code, error.message);
+    process.exitCode = 1;
+  }
+}`,
+    interpret:
+      "Each single-dependency control still failed on the other import. With zustand 4.5.7 and immer 10.2.0 together, all eight probes exposed five exports. For a standalone consumer, test both dependencies in isolation or pin a build you have validated. For publishers, test the packed artifact outside the workspace. The check says nothing about launching the web client.",
+    source:
+      "https://github.com/deepseek-ai/deepseek-harness/discussions/8548#discussioncomment-20683132",
+    reference: "the adjacent-release comparison and packing experiment",
+  },
+  {
+    name: "@mux/ai",
+    version: "0.74.0",
+    slug: "mux-ai-cannot-find-workflow",
+    title: "Why @mux/ai/workflows cannot find workflow",
+    description:
+      "Compare the Mux AI root, workflows and primitives imports on the same lockfile with and without workflow installed.",
+    symptom:
+      "Upgrading Mux AI can make the root import fail before any workflow starts. An optional peer may still be required by an entry point that your app loads.",
+    evidence:
+      "On Linux x64, the root and /workflows imports failed without workflow. The /primitives import loaded. With workflow 5.2.0 all three loaded. The same check passed without that addition on @mux/ai 0.26.0. The results agreed on Node.js 24.22.3 and 26.14.0, Bun 1.4.5 and Deno 2.9.7.",
+    study:
+      "https://github.com/siddiksawani/CompatLab/blob/0292fd3171d9011a7718f5a09ee168441be066c9/docs/studies/mux-workflow-peer-2026-12/README.md",
+    inspect:
+      "Check npm ls @mux/ai workflow in the workspace that actually runs the code. Start with a clean 0.74.0 install and compare a second copy with workflow@5.2.0 added directly. Use the frozen lockfiles to repeat the exact dependency graphs.",
+    sample: `import { argv } from "node:process";
+const path = argv[2] ?? "@mux/ai";
+const entry = await import(path);
+console.log(path, Object.keys(entry));`,
+    interpret:
+      "Run node check.mjs @mux/ai, node check.mjs @mux/ai/workflows and node check.mjs @mux/ai/primitives separately. Repeat with your target runtime. If only the first two need the peer, declare a compatible version for those paths. Use /primitives only when it exports the API you need. A visible function still needs a real call in your application.",
+    source: "https://github.com/muxinc/ai/issues/364",
+    reference: "the Mux AI workflow peer discussion",
+  },
+  {
+    name: "@pascal-app/ifc-converter",
+    version: "1.1.6",
+    slug: "pascal-ifc-converter-module-not-found",
+    title: "ERR_MODULE_NOT_FOUND for beam-geometry or guid in Pascal IFC",
+    description:
+      "Compare the published IFC converter root and /export entry points on Node.js, Bun and Deno and check the relative imports in the npm tarball.",
+    symptom:
+      "A converter import can fail on ./beam-geometry or ./guid even when the corresponding JavaScript file exists. The exact relative specifier emitted in the published build matters.",
+    evidence:
+      "On Linux x64, Node.js 24.21.0 and 26.10.0 and Deno 2.9.7 reported ERR_MODULE_NOT_FOUND for both ESM imports. Bun 1.4.2 loaded both from the same installed files. The root stopped at ./beam-geometry and /export at ./guid.",
+    study:
+      "https://github.com/siddiksawani/CompatLab/blob/d091a4af953ded0c97c04881eb78d7c7cc403acf/docs/studies/pascal-ifc-2026-12/README.md",
+    inspect:
+      "Check npm ls @pascal-app/ifc-converter and inspect the JavaScript in the installed artifact. Version 1.1.6 included both .js files but referenced them without the extension. A change in the source repository cannot update a tarball that was already published.",
+    sample: `import { argv } from "node:process";
+const entry = argv[2] === "export"
+  ? "@pascal-app/ifc-converter/export"
+  : "@pascal-app/ifc-converter";
+await import(entry);
+console.log("Loaded", entry);`,
+    interpret:
+      "Run node check.mjs and node check.mjs export in separate processes. Repeat on the runtime you deploy. Look for the extension rewrite in a candidate release, then rerun both commands on its published files before upgrading. Check an actual IFC conversion separately.",
+    source: "https://github.com/pascalorg/editor/pull/1346",
+    reference: "the merged Pascal change",
+  },
+  {
+    name: "preact",
+    version: "11.3.0",
+    slug: "preact-compat-server-missing-render-to-string",
+    title: "preact/compat/server cannot find preact-render-to-string",
+    description:
+      "Check the server renderer peer separately from the Preact root import and test a minimal server-rendered element.",
+    symptom:
+      "Client code loads Preact, then a server build fails while importing preact/compat/server. The server entry can reach a renderer that the client never needs.",
+    evidence:
+      "The root passed all eight import and require checks on Node.js 24.21.0 and 26.10.0, Bun 1.4.2 and Deno 2.9.7. Both compat/server and compat/server.browser had missing-peer diagnostics for preact-render-to-string. Other failed cells had no captured message, so their cause remains open.",
+    report: "18d88eaa-3db1-48ea-9af2-06b5bdd250b8",
+    inspect:
+      "Run npm ls preact preact-render-to-string in the deployed server workspace. Preact 11.3.0 declares the renderer as an optional peer with range >=6.7.0. Check whether the final install omitted development dependencies or only the client workspace has the renderer.",
+    sample: `import { h } from "preact";
+import { renderToString } from "preact/compat/server";
+console.log(renderToString(h("strong", null, "ready")));`,
+    interpret:
+      "If your server uses this path, declare a compatible renderer in the workspace that ships it. Repeat the check after a clean install and look for a strong element containing ready. If it works in isolation, compare your server bundle’s aliases and external dependencies with the installed paths.",
+    source: "https://preactjs.com/guide/v11/server-side-rendering/",
+    reference: "Preact’s server rendering guide",
+  },
+  {
+    name: "@convex-dev/agent",
+    version: "0.7.14",
+    slug: "convex-agent-test-import-meta-glob",
+    title: "Why @convex-dev/agent/test fails on import.meta.glob or type stripping",
+    description:
+      "Distinguish a test-only TypeScript entry from the Convex agent runtime and its separate React peer requirement.",
+    symptom:
+      "The agent loads, yet importing its test helper directly raises ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING or says import.meta.glob is not a function. First identify which entry your test runner actually evaluates.",
+    evidence:
+      "All eight root checks passed. The /test entry failed on both import and require. Node.js 24.21.0 and 26.10.0 and Deno 2.9.7 reported unsupported type stripping under node_modules. Bun 1.4.2 reached a call to import.meta.glob. The separate /react path also had missing React peer diagnostics.",
+    report: "0f531562-363a-40f0-a36c-64c71a1e985f",
+    inspect:
+      "Run npm ls @convex-dev/agent and check where your application imports /test. Inspect that export in the installed package manifest. Look for TypeScript source and a glob transform in your test pipeline. If your error names react, investigate /react separately.",
+    sample: `import { argv } from "node:process";
+const path = argv[2] === "test"
+  ? "@convex-dev/agent/test"
+  : "@convex-dev/agent";
+await import(path);
+console.log("Loaded", path);`,
+    interpret:
+      "Compare node check.mjs with node check.mjs test. Keep test helpers out of the application entry. In a Vite-based suite, check whether the runner transforms that dependency or loads it externally without processing its TypeScript and glob expression. Repeat the import inside the configured suite before drawing a conclusion about the agent itself.",
+    source: "https://vite.dev/guide/features.html#glob-import",
+    reference: "Vite’s glob import transformation",
+  },
+].map((guide) => ({ ...guide, publishedAt: "2026-12-24" }));
+
+export const guides = [...loadingGuides, ...earlierGuides].map((guide) => ({
+  ...guide,
+  path: `/articles/${guide.slug}`,
   author: "CompatLab",
 }));

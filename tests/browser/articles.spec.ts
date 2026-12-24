@@ -279,14 +279,27 @@ test("troubleshooting guides connect the home page, evidence, and local checker"
   const links = await page
     .locator('[aria-labelledby="guides-title"] a')
     .evaluateAll((items) => items.map((item) => item.getAttribute("href")));
-  expect(links).toHaveLength(4);
+  expect(links).toHaveLength(9);
   for (const path of links) {
     if (!path) throw new Error("Missing guide link");
     expect(sitemap).toContain(`${path}</loc>`);
     await page.goto(path);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", page.url());
     await expect(page.locator("article pre")).toBeVisible();
-    await expect(page.locator('article a[href^="/reports/"]')).toHaveCount(1);
+    const evidence = page.locator(
+      'article a[href^="/reports/"], article a[href*="/docs/studies/"]',
+    );
+    await expect(evidence).toHaveCount(1);
+    const article = JSON.parse(
+      (await page.locator('article script[type="application/ld+json"]').first().textContent()) ??
+        "{}",
+    );
+    const link = await evidence.getAttribute("href");
+    expect(article.citation[0]).toBe(new URL(link ?? "", page.url()).href);
+    if (link?.startsWith("https:")) {
+      expect(link).toMatch(/\/blob\/[0-9a-f]{40}\/docs\/studies\//);
+      await expect(page.locator('article a[href^="/npm/"]')).toHaveCount(0);
+    }
     await expect(page.locator('article a[href="/scan"]')).toHaveCount(1);
     await page.setViewportSize({ width: 375, height: 900 });
     await expectResponsiveLayout(page);

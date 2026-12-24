@@ -25,7 +25,8 @@ export default async function Troubleshooting(props: Props) {
   const guide = await readGuide(props);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const origin = publicOrigin();
-  const report = `/reports/${guide.report}`;
+  const study = "study" in guide ? guide.study : undefined;
+  const report = study ?? `/reports/${guide.report}`;
   const data = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -34,7 +35,7 @@ export default async function Troubleshooting(props: Props) {
     author: { "@type": "Organization", name: guide.author, url: origin },
     datePublished: guide.publishedAt,
     mainEntityOfPage: origin + guide.path,
-    citation: [origin + report, guide.source],
+    citation: [study ?? origin + report, guide.source],
   };
   return (
     <DocumentLayout
@@ -67,9 +68,15 @@ export default async function Troubleshooting(props: Props) {
       </h2>
       <p>{guide.evidence}</p>
       <p>
-        <a href={report}>Original loading report</a> ·{" "}
-        <a href={packageEvidencePath(guide.name, guide.version)}>Version details</a> ·{" "}
-        <a href={packageOverviewPath(guide.name)}>Other tested versions</a>
+        {study ? (
+          <a href={study}>Frozen study, results and lockfiles</a>
+        ) : (
+          <>
+            <a href={report}>Original loading report</a> ·{" "}
+            <a href={packageEvidencePath(guide.name, guide.version)}>Version details</a> ·{" "}
+            <a href={packageOverviewPath(guide.name)}>Other tested versions</a>
+          </>
+        )}
       </p>
       <ArticleExample>
         Look for <code>{guide.name}</code> in your lockfile. Check the installed version and runtime
