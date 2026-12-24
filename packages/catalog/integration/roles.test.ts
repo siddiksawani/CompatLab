@@ -9,6 +9,7 @@ import {
   advanceCoverage,
   applyRetention,
   openCatalog,
+  prioritizeCoverage,
   reconcileCatalog,
   setAdmissionPaused,
   setCoveragePaused,
@@ -106,6 +107,21 @@ it("separates public measurement, operator curation and background execution gra
   await catalog.pool.query("UPDATE jobs SET state='finished'");
   await setCoveragePaused(operator.db, true, actor);
 });
+it("keeps the ranked daily cap under the production audit identity trigger", async () => {
+  await setCoveragePaused(operator.db, false, actor);
+  try {
+    const read = async () => new Map<string, number>();
+    expect((await prioritizeCoverage(operator.db, matrixId, read)).added).toBe(3);
+    const event = await operator.pool.query(
+      "SELECT actor FROM audit_events WHERE action='coverage_targets_added' AND details->>'claimedActor'='operator:coverage-ranking'",
+    );
+    expect(event.rows).toEqual([{ actor: `database:${roles[2]}` }]);
+    expect((await prioritizeCoverage(operator.db, matrixId, read)).added).toBe(0);
+  } finally {
+    await setCoveragePaused(operator.db, true, actor);
+  }
+});
+
 it("allows control maintenance and operator controls without superuser privileges", async () => {
   expect(await applyRetention(control.db, actor)).toEqual({ logs: 0, requesters: 0, audits: 0 });
   await expect(setAdmissionPaused(control.db, true, actor)).rejects.toMatchObject({
