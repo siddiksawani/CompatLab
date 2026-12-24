@@ -170,7 +170,15 @@ test("distinguishes example use, file attempts and successful comparisons withou
   await expect.poll(() => actions).toEqual(["project_partial"]);
   await page.getByLabel("Include dev dependencies").uncheck();
   await expect(page.getByText("1 exact match · 0 unmatched")).toBeVisible();
+  await choose(JSON.stringify({ dependencies: { "compatlab-browser-fixture": "^1.0.0" } }));
+  await expect(page.getByText("0 exact matches · 1 unmatched")).toBeVisible();
+  await expect(page.getByText("Within your range")).toBeVisible();
+  await expect(page.locator(".range-reference a")).toHaveText("compatlab-browser-fixture@1.0.0");
+  await expect(page.locator(".range-reference")).toContainText("import");
+  await expect(page.locator(".range-reference")).toContainText("require");
+  await expect.poll(() => actions).toEqual(["project_partial", "project_none"]);
   await choose(JSON.stringify({ dependencies: devDependencies }));
+  await expect(page.locator(".range-reference")).toHaveCount(0);
   await expect.poll(() => actions).toEqual(["project_partial", "project_none"]);
   await choose(JSON.stringify({ dependencies }));
   await expect.poll(() => actions).toEqual(["project_partial", "project_none", "project_all"]);

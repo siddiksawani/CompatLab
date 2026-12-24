@@ -9,7 +9,13 @@ function compare(text: string, dev: boolean, reports: ProjectReport[]) {
   if (!text) return null;
   try {
     const rows = matchDependencies(projectDependencies(text, dev), reports);
-    return { matches: rows.filter((row) => row.report), gaps: rows.filter((row) => !row.report) };
+    const gaps = rows.filter((row) => !row.report);
+    gaps.sort((a, b) => Number(!!b.reference) - Number(!!a.reference));
+    return {
+      matches: rows.filter((row) => row.report),
+      gaps,
+      suggested: gaps.filter((row) => row.reference).length,
+    };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Couldn’t read this file." };
   }
@@ -309,42 +315,76 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
           {result.gaps.length > 0 && (
             <>
               <h3>Unmatched dependencies</h3>
+              {result.suggested > 0 && (
+                <p className="notice">
+                  <strong>
+                    {result.suggested} {result.suggested === 1 ? "range has" : "ranges have"} a
+                    tested version.
+                  </strong>{" "}
+                  We show the highest version in our catalog that satisfies each range. Your
+                  installed version may differ. These examples are excluded from exact matches.
+                </p>
+              )}
               <p>
-                Use a lockfile for ranges. Other tested versions are shown for reference only and
-                may fall outside your range. Test unmatched dependencies in your app.
+                Choose package-lock.json to check installed versions. Other versions outside a range
+                are for reference only. Test unmatched dependencies in your app.
               </p>
               <ul className="scan-list">
-                {result.gaps.slice(0, limit).map(({ name, spec, source, alternatives }) => (
-                  <li key={JSON.stringify([name, spec, source])}>
-                    <code>
-                      {name} {spec}
-                    </code>
-                    <span>
-                      {source === "external"
-                        ? "Skipped source"
-                        : source === "unresolved"
-                          ? "Needs an exact version"
-                          : "No match in this catalog"}
-                    </span>
-                    {alternatives.length > 0 && (
-                      <div>
-                        <span className="fine">Other tested versions</span>
-                        <div>
-                          {alternatives.map(({ id, version }) => (
-                            <a
-                              className="scan-alternative"
-                              key={id}
-                              href={`/reports/${id}`}
-                              aria-label={`View separate report for ${name}@${version}`}
-                            >
-                              {version}
-                            </a>
+                {result.gaps
+                  .slice(0, limit)
+                  .map(({ name, spec, source, alternatives, reference }) => (
+                    <li key={JSON.stringify([name, spec, source])}>
+                      <code>
+                        {name} {spec}
+                      </code>
+                      <span>
+                        {source === "external"
+                          ? "Skipped source"
+                          : source === "unresolved"
+                            ? "Needs an exact version"
+                            : "No match in this catalog"}
+                      </span>
+                      {reference && (
+                        <div className="range-reference">
+                          <strong>Within your range</strong>{" "}
+                          <a
+                            href={`/reports/${reference.id}${reference.via ? "#dependencies" : ""}`}
+                          >
+                            {name}@{reference.version}
+                          </a>
+                          {reference.via && <div>Loaded as a dependency of {reference.via}</div>}
+                          <div className="fine">
+                            {reference.current ? "Current matrix" : "Earlier matrix"} ·{" "}
+                            {reference.observedAt ?? "Date unavailable"}
+                          </div>
+                          {reference.profiles.map((profile) => (
+                            <div className="fine" key={profile.profileId}>
+                              {profile.runtime} · import{" "}
+                              {profile.esm ? labels[profile.esm] : "untested"} · require{" "}
+                              {profile.commonjs ? labels[profile.commonjs] : "untested"}
+                            </div>
                           ))}
                         </div>
-                      </div>
-                    )}
-                  </li>
-                ))}
+                      )}
+                      {alternatives.length > 0 && (
+                        <div>
+                          <span className="fine">Other tested versions</span>
+                          <div>
+                            {alternatives.map(({ id, version }) => (
+                              <a
+                                className="scan-alternative"
+                                key={id}
+                                href={`/reports/${id}`}
+                                aria-label={`View separate report for ${name}@${version}`}
+                              >
+                                {version}
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  ))}
               </ul>
               {result.gaps.length > limit && (
                 <button type="button" className="secondary" onClick={() => setLimit(limit + 50)}>

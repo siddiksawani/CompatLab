@@ -1,7 +1,14 @@
+import maxSatisfying from "semver/ranges/max-satisfying.js";
+
 export const maxInputBytes = 4 * 1024 * 1024;
 const maxEntries = 5000;
 
-type Entry = { name: string; spec: string; source: "npm" | "external" | "unresolved" };
+type Entry = {
+  manifestRange?: true;
+  name: string;
+  spec: string;
+  source: "npm" | "external" | "unresolved";
+};
 type RecordValue = Record<string, unknown>;
 
 function record(value: unknown): RecordValue {
@@ -81,7 +88,9 @@ export function projectDependencies(text: string, includeDev: boolean) {
       if (input[field] === undefined) continue;
       for (const [name, spec] of Object.entries(record(input[field]))) {
         count();
-        add(dependency(name, spec, false));
+        const item = dependency(name, spec, false);
+        if (item.source === "unresolved") item.manifestRange = true;
+        add(item);
       }
     }
   } else {
@@ -99,17 +108,26 @@ export function matchDependencies<T extends { name: string; version: string; via
   const byName = new Map<string, Map<string, T>>();
   for (const item of catalog) {
     const versions = byName.get(item.name) ?? new Map<string, T>();
-    versions.set(item.version, item);
+    if (!item.via || !versions.has(item.version)) versions.set(item.version, item);
     byName.set(item.name, versions);
   }
   return entries.map((entry) => {
     const known = entry.source === "external" ? undefined : byName.get(entry.name);
     const report = entry.source === "npm" ? known?.get(entry.spec) : undefined;
+    // Never infer an installed version. Only manifest ranges get a separate reference.
+    const range =
+      entry.manifestRange && known && entry.spec.split("||").every((part) => part.trim())
+        ? maxSatisfying([...known.keys()], entry.spec)
+        : null;
+    const reference = range ? known?.get(range) : undefined;
     return {
       ...entry,
+      reference,
       report,
       alternatives:
-        !report && known ? [...known.values()].filter((item) => !item.via).slice(0, 3) : [],
+        !report && !reference && known
+          ? [...known.values()].filter((item) => !item.via).slice(0, 3)
+          : [],
     };
   });
 }
