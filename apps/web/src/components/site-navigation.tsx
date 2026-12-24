@@ -14,6 +14,9 @@ export function SiteNavigation() {
       >
         Reports
       </a>
+      <a href="/scan" aria-current={path === "/scan" ? "page" : undefined}>
+        Project checker
+      </a>
       <a href="/methodology" aria-current={path === "/methodology" ? "page" : undefined}>
         Methodology
       </a>

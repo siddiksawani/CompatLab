@@ -15,7 +15,13 @@ export const directoryTitle = (failures: boolean) =>
 
 const read = cache(compatibilityDirectory);
 export async function loadDirectory(props: DirectoryProps, failures = false) {
-  const params = await props.searchParams;
+  // Shared links can carry attribution. Only directory filters belong in the canonical URL.
+  const params = Object.fromEntries(
+    Object.entries(await props.searchParams).filter(
+      ([key]) =>
+        !/^(?:utm_(?:source|medium|campaign|term|content|id)|ref|research|gclid|fbclid)$/.test(key),
+    ),
+  );
   const parsed = z
     .strictObject({
       after: z

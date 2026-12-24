@@ -26,8 +26,8 @@ export default function Privacy() {
       </p>
       <h2 id="requests">Request handling</h2>
       <p>
-        The <a href="/scan">project checker</a> downloads public report summaries. The selected file
-        is read in your tab. No file contents or dependency names are sent for matching. Opening a
+        The <a href="/scan">project checker</a> downloads public report summaries. Files and pasted
+        JSON are read in your tab. No contents or dependency names are sent for matching. Opening a
         report or version link makes a normal page request.
       </p>
       <p>
@@ -52,14 +52,14 @@ export default function Privacy() {
       <p>
         With JavaScript enabled, the website sends first-party signals for visible page views,
         searches, version selections, opened evidence and successful share-link copies. We count
-        clicks to the project checker, example use, file selections and file errors separately. The
-        first successful comparison of a selected file sends an all, some or no exact matches
-        category. Opening an exact match sends a separate signal. Examples and filter changes do not
-        count as checks. We send no error details, file names, contents or dependency counts. Only
-        fixed action and page categories, a coarse document-referrer group, a voluntary research
-        flag and an automation flag are sent. No search text, package name, report ID, full URL,
-        clipboard content, cookie or visitor/session identifier is sent with these signals. We honor
-        browser Global Privacy Control and Do Not Track signals.
+        clicks to the project checker, example use, file selections and input errors separately. The
+        first successful comparison of each file or submitted paste sends an all, some or no exact
+        matches category. Opening an exact match sends a separate signal. Examples and filter
+        changes do not count as checks. We send no error details, file names, contents or dependency
+        counts. Only fixed action and page categories, a coarse document-referrer group, a voluntary
+        research flag and an automation flag are sent. No search text, package name, report ID, full
+        URL, clipboard content, cookie or visitor/session identifier is sent with these signals. We
+        honor browser Global Privacy Control and Do Not Track signals.
       </p>
       <p>
         These categories count at most once per shared ten-minute window across visitors and

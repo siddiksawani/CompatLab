@@ -1123,8 +1123,14 @@ summary {
     gap: 20px;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 680px) {
+  .site-header nav a[href^="https://github.com/"] {
+    position: absolute;
+    top: 7px;
+    right: var(--gutter);
+  }
   .site-header {
+    position: relative;
     flex-wrap: wrap;
     gap: 6px;
   }
@@ -1134,8 +1140,10 @@ summary {
     gap: 4px 8px;
   }
   .site-header nav a {
-    font-size: 0.82rem;
+    font-size: clamp(0.72rem, 3.4vw, 0.82rem);
   }
+}
+@media (max-width: 600px) {
   .mobile-matrix,
   .version-form {
     grid-template-columns: minmax(0, 1fr);
@@ -1257,6 +1265,34 @@ summary {
 
 .scan {
   overflow-wrap: anywhere;
+}
+.project-links {
+  gap: 10px 16px;
+}
+.project-links > a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.scan-paste {
+  margin-bottom: 16px;
+}
+.scan-paste summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.scan-paste textarea {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  font: 1rem / 1.5 monospace;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  resize: vertical;
 }
 .scan-input {
   padding: clamp(16px, 3vw, 28px);

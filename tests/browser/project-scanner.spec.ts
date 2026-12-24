@@ -179,3 +179,59 @@ test("distinguishes example use, file attempts and successful comparisons withou
   await link.click();
   await expect.poll(() => actions.at(-1)).toBe("project_report_opened");
 });
+
+test("opens a no-file example from a report and compares pasted JSON only on request", async ({
+  page,
+  request,
+}) => {
+  await fixture(request, "reset");
+  await requestScan(page, "compatlab-browser-fixture");
+  await finish(page, request, "execute-mixed");
+  const before = await (await fixture(request, "counts")).json();
+  const seen: string[] = [];
+  const actions: string[] = [];
+  page.on("request", (req) => {
+    seen.push(req.url() + (req.postData() ?? ""));
+    if (req.url().endsWith("/api/v1/browser-activity")) {
+      const signal = req.postDataJSON();
+      if (signal.page === "project") actions.push(...signal.actions);
+    }
+  });
+  await page.getByRole("link", { name: "See example results" }).click();
+  await expect(page).toHaveURL(/\/scan#example$/);
+  await expect(page.getByRole("heading", { name: /^Example · 1 exact match/ })).toBeInViewport();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Project checker" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => actions).toContain("project_example");
+  await page.getByText("Paste JSON instead").click();
+  const paste = page.getByRole("textbox", { name: /package-lock.json contents/ });
+  const compare = page.getByRole("button", { name: "Compare pasted JSON" });
+  await paste.fill("{");
+  await compare.click();
+  await expect(page.locator(".scan").getByRole("alert")).toContainText("JSON");
+  await expect.poll(() => actions).toContain("project_file_error");
+  await paste.fill(
+    JSON.stringify({
+      dependencies: { "compatlab-browser-fixture": "1.0.0", "@private/pasted-canary": "^0.0.7" },
+    }),
+  );
+  await expect(page.locator(".scan-list")).toHaveCount(0);
+  expect(actions.filter((action) => action.startsWith("project_")).sort()).toEqual([
+    "project_example",
+    "project_file_error",
+  ]);
+  await compare.click();
+  await expect(page.getByText("1 exact match · 1 unmatched")).toBeInViewport();
+  await expect(page.getByText("@private/pasted-canary ^0.0.7")).toBeVisible();
+  await expect.poll(() => actions).toContain("project_partial");
+  expect(actions).not.toContain("project_file_selected");
+  await expectResponsiveLayout(page);
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(paste).toHaveValue("");
+  await expect(page.locator(".scan-list")).toHaveCount(0);
+  expect(seen.join(" ")).not.toContain("pasted-canary");
+  expect(await (await fixture(request, "counts")).json()).toEqual(before);
+});

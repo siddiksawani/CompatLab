@@ -70,11 +70,12 @@ export default async function Home({
             Compare the versions in your lockfile with recorded import and require tests. See which
             packages loaded, where they failed and what still needs testing in your app.
           </p>
-          <p>
+          <div className="actions project-links">
             <a className="button" href="/scan">
               Check a package.json or lockfile
             </a>
-          </p>
+            <a href="/scan#example">See example results</a>
+          </div>
           <p className="fine">
             Your file stays in this tab. You can also look up one package below.
           </p>

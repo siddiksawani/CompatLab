@@ -77,7 +77,22 @@ test("serves crawlable comparisons and runtime failures without JavaScript or sc
   }
   const sitemap = await request.get("/sitemaps/pages.xml");
   expect(await sitemap.text()).toContain("/npm/compatibility/failures");
+  for (const [path, tags] of [
+    ["/npm/compatibility", "?utm_source=github&ref=community&research=1"],
+    ["/npm/compatibility/failures?runtime=bun", "&utm_medium=social&utm_campaign=demo"],
+  ] as const) {
+    const response = await page.goto(path + tags);
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      new URL(path, page.url()).href,
+    );
+  }
   for (const suffix of [
+    "?utm_source=github&runtime=bun",
+    "/failures?ref=demo&runtime=invalid",
+    "/failures?runtime=bun&runtime=node&utm_source=github",
+    "?utm_source=github&after=bad",
     "?after=bad",
     "?after=00000000-0000-4000-8000-000000000000",
     "?page=100000",
