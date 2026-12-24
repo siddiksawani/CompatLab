@@ -176,8 +176,14 @@ test("distinguishes example use, file attempts and successful comparisons withou
   request,
 }) => {
   await fixture(request, "reset");
-  await requestScan(page, "compatlab-browser-fixture");
-  await finish(page, request, "execute-mixed");
+  // A late report page view must never enter the scanner-only activity observer.
+  const setup = await page.context().newPage();
+  try {
+    await requestScan(setup, "compatlab-browser-fixture");
+    await finish(setup, request, "execute-mixed");
+  } finally {
+    await setup.close();
+  }
   // Keep repeated attempts in one activity window until the explicit rollover below.
   await page.clock.setFixedTime(new Date("2026-12-01T12:09:59Z"));
   const actions: string[] = [];
