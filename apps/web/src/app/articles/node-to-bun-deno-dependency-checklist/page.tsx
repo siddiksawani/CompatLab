@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Breadcrumbs } from "../../../components/breadcrumbs";
 import { packageEvidencePath } from "../../../components/labels";
+import { ArticleExample } from "../../../components/project-link";
 import { DocumentLayout } from "../../../components/section-navigation";
 import { migrationArticle as article, articleDate } from "../../../content/articles";
 import { pageMetadata, publicOrigin } from "../../../server/metadata";
@@ -97,6 +98,10 @@ export default async function MigrationArticle() {
           platform.
         </p>
       </header>
+      <ArticleExample>
+        Choose a target runtime and start with recorded failures. Keep untested versions on a
+        separate checklist for your application tests.
+      </ArticleExample>
 
       <h2 id="lockfile">Start with the dependency your app actually loads</h2>
       <ol>
@@ -183,10 +188,6 @@ export default async function MigrationArticle() {
       </p>
       <EvidenceLinks {...examples.grpc} />
 
-      <p>
-        <a href="/scan">Check your npm dependencies locally</a> to find exact matches before running
-        your application tests.
-      </p>
       <h2 id="checklist">What to record before you switch</h2>
       <ul>
         <li>The exact version, import path and mode for each dependency on a critical path.</li>

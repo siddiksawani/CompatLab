@@ -1364,3 +1364,17 @@ summary {
   display: inline-block;
   padding: 4px 12px 4px 0;
 }
+
+.article-example {
+  background: var(--soft);
+  border-left: 3px solid var(--accent);
+  padding: 18px 20px;
+  margin: 24px 0;
+  overflow-wrap: anywhere;
+}
+.article-example p {
+  margin: 8px 0;
+}
+.article-example .actions {
+  margin-top: 16px;
+}

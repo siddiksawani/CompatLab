@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Breadcrumbs } from "../../../components/breadcrumbs";
+import { ArticleExample } from "../../../components/project-link";
 import { DocumentLayout } from "../../../components/section-navigation";
 import { behaviorStudyArticle as article, articleDate } from "../../../content/articles";
 import study from "../../../content/npm-behavior-study-2026-11.json";
@@ -71,6 +72,10 @@ export default async function BehaviorStudy() {
           rate of npm, Bun, or Deno as a whole.
         </p>
       </header>
+      <ArticleExample>
+        Start with root loading. For each package that loads, choose a follow-up test that exercises
+        the operation your app depends on.
+      </ArticleExample>
       <h2 id="findings">What differed after loading</h2>
       {study.findings.map((finding) => (
         <section key={finding.id}>

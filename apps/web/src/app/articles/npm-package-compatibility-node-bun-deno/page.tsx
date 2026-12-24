@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { ArticleExample } from "../../../components/project-link";
 import { DocumentLayout } from "../../../components/section-navigation";
 import {
   compatibilityArticle as article,
@@ -82,6 +83,10 @@ export default async function CompatibilityArticle() {
           compatibility question.
         </p>
       </header>
+      <ArticleExample>
+        Compare import and require for your Express version. Open its report to check whether the
+        entry point your app uses was tested.
+      </ArticleExample>
       <p>
         You have a Node.js application and want to try Bun or Deno. Before changing the start
         command, you need to know whether your dependencies will load. A package’s README may name
