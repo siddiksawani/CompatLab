@@ -1,4 +1,5 @@
 import maxSatisfying from "semver/ranges/max-satisfying.js";
+import { additionalEntries, wholeLock } from "./additional-locks";
 import { pnpmEntries } from "./pnpm-lock";
 
 export const maxInputBytes = 4 * 1024 * 1024;
@@ -47,14 +48,15 @@ export function projectDependencies(text: string, includeDev: boolean) {
   if (new TextEncoder().encode(text).length > maxInputBytes)
     throw new Error("Choose a file up to 4 MiB.");
   const source = text.replace(/^\uFEFF/, "").trimStart();
+  const format = wholeLock(source);
   const isPnpm = !source.startsWith("{") && /^lockfileVersion:/m.test(source);
   let input: RecordValue = {};
-  if (!isPnpm) {
+  if (!isPnpm && !format) {
     try {
       input = record(JSON.parse(source));
     } catch {
       throw new Error(
-        "Couldn’t read JSON. Choose package.json, package-lock.json or pnpm-lock.yaml.",
+        "Couldn’t read JSON or lockfile text. Use an npm, pnpm, Yarn or Bun text file.",
       );
     }
   }
@@ -67,7 +69,12 @@ export function projectDependencies(text: string, includeDev: boolean) {
   function add(item: Entry) {
     entries.set(JSON.stringify([item.name, item.spec, item.source]), item);
   }
-  if (isPnpm) {
+  if (format) {
+    additionalEntries(format, source, (name, version, external) => {
+      count();
+      add(dependency(name, external ? "link" : version, external));
+    });
+  } else if (isPnpm) {
     pnpmEntries(source, includeDev, count, (name, version, external) =>
       add(dependency(name, version, external)),
     );

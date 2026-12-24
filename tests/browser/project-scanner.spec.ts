@@ -68,6 +68,23 @@ snapshots:
         .analyze()
     ).violations,
   ).toEqual([]);
+  for (const [name, text] of [
+    [
+      "bun.lock",
+      '{"lockfileVersion":1,"workspaces":{},"packages":{"compatlab-browser-fixture":["compatlab-browser-fixture@1.0.0","",{}],}}',
+    ],
+    [
+      "yarn.lock",
+      '__metadata:\n  version: 8\n"compatlab-browser-fixture@npm:^1":\n  version: 1.0.0\n  resolution: "compatlab-browser-fixture@npm:1.0.0"',
+    ],
+  ] as const) {
+    await input.setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
+    await expect(page.getByText(/Showing the whole/)).toContainText(
+      name === "bun.lock" ? "Bun" : "Yarn",
+    );
+    await expect(page.getByLabel("Include dev dependencies")).toBeDisabled();
+    await expect(page.locator(".scan-list a")).toHaveAttribute("href", path);
+  }
   await input.setInputFiles({
     name: "package-lock.json",
     mimeType: "application/json",
@@ -234,7 +251,7 @@ test("opens a no-file example from a report and compares pasted JSON only on req
   ).toHaveAttribute("aria-current", "page");
   await expect.poll(() => actions).toContain("project_example");
   await page.getByText("Paste file contents instead").click();
-  const paste = page.getByRole("textbox", { name: /package-lock.json contents/ });
+  const paste = page.getByRole("textbox", { name: /Manifest or lockfile contents/ });
   const compare = page.getByRole("button", { name: "Compare pasted file" });
   await paste.fill("{");
   await compare.click();

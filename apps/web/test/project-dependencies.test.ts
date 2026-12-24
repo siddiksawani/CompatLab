@@ -283,3 +283,61 @@ it("compares the repository lockfile without package manager binaries", () => {
   expect(entries.some((x) => x.name.startsWith("@pnpm/exe."))).toBe(false);
   expect(projectDependencies(file, false).length).toBeLessThan(entries.length);
 });
+
+it("reads JSONC Bun locks and separates linked, patched, aliased and private packages", () => {
+  const text = `{
+ // generated
+ "lockfileVersion": 1, "workspaces": {},
+ "patchedDependencies":{"lib@1.0.0":"file.patch"},
+ "packages":{
+   "a/@scope/tool":["@scope/tool@1.0.0","",{}],
+   "@scope/tool":["@scope/tool@2.0.0","",{}],
+   "a":["a@workspace:apps/a"],
+   "lib":["lib@1.0.0","",{}],
+   "alias":["real@2.0.0","",{}],
+   "secret":["secret@1.0.0","https://private.example",{}],
+ },}`;
+  const rows = projectDependencies(text, true);
+  expect(rows.filter((x) => x.source === "npm").map((x) => x.spec)).toEqual(["1.0.0", "2.0.0"]);
+  expect(rows.filter((x) => x.source === "external")).toHaveLength(4);
+  expect(() => projectDependencies(text.slice(0, -2), true)).toThrow(/Bun/);
+});
+it("reads Yarn Classic multi-descriptors while excluding alternate registries", () => {
+  const rows = projectDependencies(
+    `# yarn lockfile v1
+
+"@scope/lib@^1", "@scope/lib@1.0.0":
+  version "1.0.0"
+  resolved "https://registry.yarnpkg.com/@scope/lib/-/lib-1.0.0.tgz#abc"
+  dependencies:
+    other "^2"
+
+other@^2:
+  version "2.0.0"
+  resolved "https://example.org/other/-/other-2.0.0.tgz"
+`,
+    false,
+  );
+  expect(rows.map((x) => [x.name, x.source])).toEqual([
+    ["@scope/lib", "npm"],
+    ["other", "external"],
+  ]);
+});
+it("checks modern Yarn npm resolutions, excluding aliases and local workspaces", () => {
+  const rows = projectDependencies(
+    `__metadata:
+  version: 8
+"lib@npm:^2, lib@npm:2.0.0":
+  version: 2.0.0
+  resolution: "lib@npm:2.0.0"
+"app@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "app@workspace:."
+"alias@npm:lib@2":
+  version: 2.0.0
+  resolution: "lib@npm:2.0.0"`,
+    false,
+  );
+  expect(rows.map((x) => x.source)).toEqual(["npm", "external", "external"]);
+  expect(() => projectDependencies("__metadata:\n  version: 12", true)).toThrow(/Yarn/);
+});

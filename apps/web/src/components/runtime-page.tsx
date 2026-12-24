@@ -18,8 +18,8 @@ export function RuntimeChecker({ target, children }: { target: Target; children:
       />
       <h1>{info.title}</h1>
       <p className="lede">
-        Use an npm or pnpm lockfile to see {target} results first. Choose a file or paste its
-        contents. Everything you enter stays in this tab.
+        Use an npm, pnpm, Bun or Yarn lockfile to see {target} results first. Choose a file or paste
+        its contents. Everything you enter stays in this tab.
       </p>
       <ProjectChecker target={target} />
       <h2>Read the {target} results</h2>
