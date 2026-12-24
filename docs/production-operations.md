@@ -361,7 +361,7 @@ The VPS runs `compatlab-release-watch.timer` daily at 00:10 UTC with up to ten m
 The reviewed list of 24 package names lives in `watchedPackages` in `packages/catalog/src/coverage.ts`.
 The operator reads the active web matrix, resolves npm latest tags sequentially with five-second
 deadlines, and submits exact, published versions through the existing curated queue. The watch
-never uses search terms, project files or maintainer accounts. It follows the tag at poll time
+never uses search terms, user files or maintainer accounts. It follows the tag at poll time
 and can miss intermediate releases. A new matrix can enqueue the same version again.
 
 The watch skips paused coverage, paused admission, deployment and unavailable workers. It never
@@ -373,3 +373,35 @@ package names and fails the service after queuing valid targets. Run
 `sudo systemctl start compatlab-release-watch.service` to repeat the check after recovery.
 The unique package/version/matrix key suppresses duplicates even on repeated runs. Inspect
 blocked or failed targets through coverage-status. The watch never retries terminal scans.
+
+### Ranked exact versions
+
+After the latest-tag check, the same service can enqueue up to three additional exact versions
+once per UTC day. A separate audit event for `operator:coverage-ranking` makes retries and
+concurrent invocations idempotent. The daily cap applies across matrices. The watch checks
+capacity, maintenance and worker availability again after the network calls and skips a
+truncated or changing catalog. The ordinary coverage worker resolves the exact version before
+admission. All existing block, priority, rate and sandbox limits apply. No code runs in the watch.
+
+The reviewed [snapshot](qualification/coverage-public-locks-2026-12.csv) identifies 64 public
+npm lockfiles by repository and SHA-256. These are the discovery files from the December 24
+comparison. The other 11 projects were held out. Update `coverage-pins.ts` in a reviewed PR
+when refreshing the sample. Count each exact npm name/version once per file, exclude alternate
+sources, and keep missing versions seen in at least three projects for reviewed package names.
+The initial pool contains 71 versions across 30 names. For each pin, follow dependencies
+through integrity-bearing top-level node_modules entries. Record missing non-@types children
+seen in two or more trees for that pin, capped at 32 by frequency. Hoisting, version conflicts,
+platform choices and registry drift make these estimates. They never become evidence or
+independent scan requests.
+
+The ranking starts with 40 points for lockfile frequency (linear up to 35 projects), 30 for
+additional missing versions (up to 15), 20 for weekly downloads (log10 of one plus downloads,
+capped at 100 million), and 10 for earlier-environment evidence needing a refresh.
+[Weekly npm counts](https://github.com/npm/registry/blob/main/docs/download-counts.md)
+include automation. The service requests each reviewed name once in batches of four with a
+two-second timeout. A missing or unavailable count contributes zero and request failures
+appear under `ranked.failed` in the service journal. Existing latest checks remain independent.
+Recompute marginal gains after each choice and take at most one version per name per batch.
+Current evidence, excluded versions, operator skips and already queued work are ineligible.
+The journal shows the selected pins and scores. Check actual outcomes with
+`sudo compatlab-admin coverage-status`.

@@ -10,7 +10,10 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { admitScanInTransaction } from "./admission.js";
 import { workerAdmissionAvailable } from "./availability.js";
+import { reviewedPins } from "./coverage-pins.js";
+import { type Counts, rankCoverage, readDemand, weeklyDownloads } from "./coverage-ranking.js";
 import { type CatalogDatabase, type CatalogTransaction, catalogTransaction } from "./database.js";
+import { discoverProjectCatalog, projectSelectionRevision } from "./reports/discovery.js";
 import { auditEvents } from "./schema.js";
 import { type AdminAction, adminActionSchema, uuidSchema } from "./validation.js";
 
@@ -131,6 +134,82 @@ export async function watchReleases(
       reason: "Daily npm latest check for reviewed packages.",
     });
     return { paused, checked, added, failed };
+  });
+}
+
+const rankActor = "operator:coverage-ranking";
+async function rankCapacity(tx: CatalogTransaction, matrixId: string) {
+  if (!(await canWatch(tx, matrixId))) return 0;
+  const available = await tx.execute<{ capacity: number }>(sql`
+ SELECT 200-count(*)::int AS capacity FROM coverage_targets WHERE state IN ('pending','submitted')
+ HAVING NOT EXISTS (
+   SELECT 1 FROM audit_events WHERE actor=${rankActor} AND action='coverage_targets_added'
+   AND created_at>=date_trunc('day',now(),'UTC')
+ )`);
+  return Math.max(0, Math.min(3, available.rows[0]?.capacity ?? 0));
+}
+
+export async function prioritizeCoverage(
+  db: CatalogDatabase,
+  rawMatrixId: string,
+  read: (name: string) => Promise<Counts> = weeklyDownloads,
+) {
+  const matrixId = uuidSchema.parse(rawMatrixId);
+  const empty = { added: 0, selected: [], failed: [] };
+  if (!(await catalogTransaction(db, (tx) => rankCapacity(tx, matrixId)))) return empty;
+  const { counts, failures: failed } = await readDemand(read);
+  // Read large payloads without holding the shared admission lock.
+  const { revision, project } = await db.transaction(
+    async (tx) => ({
+      revision: await projectSelectionRevision(tx, matrixId),
+      project: await discoverProjectCatalog(tx, matrixId),
+    }),
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+  if (project.limited) return { ...empty, failed };
+  const current = new Set<string>();
+  const earlier = new Set<string>();
+  const currentParents = new Set<string>();
+  for (const { report, matchesCurrentMatrix } of project.entries) {
+    if (matchesCurrentMatrix) currentParents.add(report.id);
+    (matchesCurrentMatrix ? current : earlier).add(
+      `${report.artifact.name}@${report.artifact.version}`,
+    );
+  }
+  for (const { reportId, name, version } of project.dependencies) {
+    (currentParents.has(reportId) ? current : earlier).add(`${name}@${version}`);
+  }
+  return catalogTransaction(db, async (tx) => {
+    const capacity = await rankCapacity(tx, matrixId);
+    if (!capacity || revision !== (await projectSelectionRevision(tx, matrixId)))
+      return { ...empty, failed };
+    const pins = reviewedPins.map(([name, version]) => ({ name, version }));
+    const exclusions = await tx.execute<{ key: string }>(sql`
+   SELECT pin.name||'@'||pin.version AS key
+   FROM jsonb_to_recordset(${JSON.stringify(pins)}::jsonb) AS pin(name text,version text)
+   LEFT JOIN packages p ON p.name=pin.name
+   LEFT JOIN package_versions v ON v.package_id=p.id AND v.version=pin.version
+   WHERE v.integrity_anomaly OR EXISTS (
+     SELECT 1 FROM blocks b WHERE b.revoked_at IS NULL AND (
+      (b.scope='package' AND b.subject=pin.name) OR (b.scope='artifact' AND b.subject=v.id::text)
+     )
+   ) OR EXISTS (
+     SELECT 1 FROM coverage_targets t WHERE t.package_name=pin.name AND t.version=pin.version
+     AND (t.matrix_id=${matrixId} OR t.last_reason='operator_skipped' OR t.state IN ('pending','submitted'))
+   )`);
+    const excluded = new Set(exclusions.rows.map((row) => row.key));
+    const selected = rankCoverage({ current, earlier, counts, excluded }, capacity);
+    if (!selected.length) return { ...empty, failed };
+    const { added } = await enqueue(
+      tx,
+      matrixId,
+      selected.map(({ name, version }) => ({ name, version })),
+      {
+        actor: rankActor,
+        reason: "Ranked exact versions from reviewed public lockfiles.",
+      },
+    );
+    return { added, selected, failed };
   });
 }
 
