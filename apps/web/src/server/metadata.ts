@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { articles } from "../content/articles";
+import { runtimePages } from "../content/runtime-pages";
 
 export function publicOrigin() {
   return new URL(process.env.PUBLIC_ORIGIN ?? "https://compatlab.me").origin;
@@ -31,6 +32,7 @@ export function pageMetadata(
 export const editorialPages = [
   "/",
   "/scan",
+  ...runtimePages.map(({ path }) => path),
   "/methodology",
   "/api",
   "/npm/compatibility",

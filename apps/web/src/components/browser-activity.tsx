@@ -2,6 +2,7 @@
 import type { ProjectAction } from "@compatlab/catalog/web";
 import { activityPage, activitySource, type BrowserAction } from "@compatlab/contracts";
 import { useEffect } from "react";
+import { isProjectPage } from "../content/runtime-pages";
 
 const sent = new Map<string, number>();
 const pending = new Set<BrowserAction | ProjectAction>();
@@ -13,7 +14,7 @@ export function recordBrowserAction(action: BrowserAction | ProjectAction) {
       (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl
     )
       return;
-    const page = location.pathname === "/scan" ? "project" : activityPage(location.pathname);
+    const page = isProjectPage(location.pathname) ? "project" : activityPage(location.pathname);
     const key = `${page}:${action}`;
     const bucket = Math.floor(Date.now() / 600_000);
     if (sent.get(key) === bucket) return;
@@ -64,9 +65,9 @@ export function BrowserActivity() {
     };
     const enterProject = (event: MouseEvent) => {
       if (
-        location.pathname !== "/scan" &&
+        !isProjectPage(location.pathname) &&
         event.target instanceof Element &&
-        event.target.closest('a[href="/scan"], a[href="/scan#example"]')
+        isProjectPage(event.target.closest("a")?.getAttribute("href")?.split("#")[0] ?? "")
       )
         recordBrowserAction("project_entry");
     };

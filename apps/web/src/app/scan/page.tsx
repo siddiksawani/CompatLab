@@ -1,11 +1,8 @@
-import { reportControlError } from "@compatlab/catalog/web";
 import { Breadcrumbs } from "../../components/breadcrumbs";
-import { packageEvidencePath } from "../../components/labels";
-import { decodeCatalog } from "../../components/project-catalog";
-import { ProjectScanner } from "../../components/project-scanner";
+import { ProjectChecker } from "../../components/project-checker";
+import { RuntimeLinks } from "../../components/runtime-links";
 import { migrationArticle } from "../../content/articles";
 import { pageMetadata } from "../../server/metadata";
-import { projectCatalog } from "../../server/project-catalog";
 
 export const metadata = pageMetadata(
   "npm compatibility checker for Node.js, Bun and Deno",
@@ -13,12 +10,7 @@ export const metadata = pageMetadata(
   "/scan",
 );
 
-export default async function ScanPage() {
-  const catalog = await projectCatalog().catch(() => {
-    reportControlError("report_read_failed");
-    return null;
-  });
-  const reports = catalog ? decodeCatalog(catalog).filter((report) => !report.via) : [];
+export default function ScanPage() {
   return (
     <section className="page report scan">
       <Breadcrumbs
@@ -32,29 +24,7 @@ export default async function ScanPage() {
         See which dependencies load on Node.js, Bun and Deno. Choose a file or paste JSON. Your file
         or pasted text stays in this tab.
       </p>
-      {catalog && reports.length ? (
-        <ProjectScanner catalog={catalog} />
-      ) : (
-        <p role="alert">The report catalog is unavailable. Reload this page to try again.</p>
-      )}
-      {reports.length ? (
-        <details className="scan-coverage">
-          <summary>Browse the {reports.length} versions with a full report</summary>
-          <ul>
-            {reports
-              .toSorted(
-                (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version),
-              )
-              .map(({ name, version, id }) => (
-                <li key={id}>
-                  <a href={packageEvidencePath(name, version)}>
-                    {name}@{version}
-                  </a>
-                </li>
-              ))}
-          </ul>
-        </details>
-      ) : null}
+      <ProjectChecker />
       <h2>How to use the results</h2>
       <p>
         Start with <code>package-lock.json</code> for exact versions, including transitive
@@ -82,6 +52,7 @@ export default async function ScanPage() {
         <a href="/npm/compatibility/failures">Browse loading failures</a> ·{" "}
         <a href="/methodology">Test methodology</a>
       </p>
+      <RuntimeLinks />
     </section>
   );
 }
