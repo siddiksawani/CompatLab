@@ -9,6 +9,7 @@ import {
   coverageStatus,
   lookupDemand,
   migrateCatalog,
+  prioritizeCoverage,
   setAdmissionPaused,
   setCoveragePaused,
   setWorkerGuard,
@@ -307,5 +308,44 @@ it("rechecks operator pause after monitoring metadata without holding the catalo
     paused: true,
     added: 0,
   });
+  expect((await coverageStatus(catalog.db)).targets).toHaveLength(0);
+});
+
+it("admits a single daily ranked batch without replacing queued or blocked work", async () => {
+  const read = vi.fn(async (name: string) => {
+    if (name === "glob") throw new Error("counts unavailable");
+    return new Map([["4.2.11", 100000000]]);
+  });
+  const run = () => prioritizeCoverage(catalog.db, matrixId, read);
+  expect((await run()).added).toBe(0);
+  expect(read).not.toHaveBeenCalled();
+  await setCoveragePaused(catalog.db, false, actor);
+  await blockSubject(catalog.db, "package", "graceful-fs", actor);
+  await addCoverageTargets(
+    catalog.db,
+    matrixId,
+    [{ name: "dunder-proto", version: "1.0.1" }],
+    actor,
+  );
+  const results = await Promise.all([run(), run()]);
+  expect(results.map((r) => r.added).sort()).toEqual([0, 3]);
+  const selected = results.flatMap((r) => r.selected);
+  expect(new Set(selected.map((r) => r.name)).size).toBe(3);
+  expect(selected.some((r) => ["graceful-fs", "dunder-proto"].includes(r.name))).toBe(false);
+  expect(results.flatMap((r) => r.failed)).toContain("glob");
+  expect((await coverageStatus(catalog.db)).targets).toHaveLength(4);
+  expect(await countScans()).toBe(0);
+  read.mockClear();
+  expect((await run()).added).toBe(0);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("respects new operator pauses during download reads", async () => {
+  await setCoveragePaused(catalog.db, false, actor);
+  const result = await prioritizeCoverage(catalog.db, matrixId, async (name) => {
+    if (name === "graceful-fs") await setCoveragePaused(catalog.db, true, actor);
+    return new Map();
+  });
+  expect(result.added).toBe(0);
   expect((await coverageStatus(catalog.db)).targets).toHaveLength(0);
 });
