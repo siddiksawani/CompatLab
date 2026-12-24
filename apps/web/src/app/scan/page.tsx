@@ -58,8 +58,9 @@ export default async function ScanPage() {
       <h2>How to use the results</h2>
       <p>
         Start with <code>package-lock.json</code> for exact versions, including transitive
-        dependencies. A <code>package.json</code> checks direct and optional declarations. Ranges
-        need a lockfile. Peer declarations alone are excluded.
+        dependencies. A <code>package.json</code> checks direct and optional declarations. For a
+        range such as <code>^5.0.0</code>, the highest matching catalog version is shown separately.
+        Only a resolved version can establish an exact match. Peer declarations alone are excluded.
       </p>
       <p>
         A dependency without its own report can still match if we loaded it while testing another

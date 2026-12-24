@@ -167,3 +167,50 @@ it("does not offer a dependency result as a separate report", () => {
   const inherited = [{ name: "express", version: "5.2.1", via: "parent@1.0.0" }];
   expect(matchDependencies(entries, inherited)[0]?.alternatives).toEqual([]);
 });
+
+it("offers the highest satisfying catalog version separately from exact evidence", () => {
+  const releases = ["2.1.0", "3.0.0", "2.9.0", "2.10.0", "2.11.0-beta.1", "2.1.1"].map(
+    (version) => ({
+      name: "lib",
+      version,
+      id: version,
+    }),
+  );
+  for (const [range, version] of [
+    ["^2.0.0", "2.10.0"],
+    ["~2.1.0", "2.1.1"],
+    ["2.x", "2.10.0"],
+    [">=1.9 <2.2 || 3.x", "3.0.0"],
+    ["^2.11.0-beta.0", "2.11.0-beta.1"],
+    ["*", "3.0.0"],
+    ["~1.1.0", undefined],
+    ["latest", undefined],
+    ["file:lib", undefined],
+    ["npm:lib@^2", undefined],
+    ["^2 ||", undefined],
+    [" ", undefined],
+    ["git+ssh://foo", undefined],
+  ] as const) {
+    const entries = projectDependencies(JSON.stringify({ dependencies: { lib: range } }), true);
+    const row = matchDependencies(entries, releases)[0];
+    expect(row?.reference?.version, range).toBe(version);
+    expect(row?.report).toBeUndefined();
+  }
+  const locked = projectDependencies(
+    JSON.stringify({ lockfileVersion: 3, packages: { "node_modules/lib": { version: "^2" } } }),
+    true,
+  );
+  expect(matchDependencies(locked, releases)[0]?.reference).toBeUndefined();
+});
+
+it("preserves a range example's parent and favors the direct report at the same version", () => {
+  const inherited = { name: "express", version: "5.2.1", via: "parent@1.0.0", id: "parent" };
+  const entries = projectDependencies('{"dependencies":{"express":"^5.0.0"}}', true);
+  expect(matchDependencies(entries, [inherited])[0]?.reference).toBe(inherited);
+  for (const list of [
+    [...catalog, inherited],
+    [inherited, ...catalog],
+  ]) {
+    expect(matchDependencies(entries, list)[0]?.reference).toBe(catalog[0]);
+  }
+});

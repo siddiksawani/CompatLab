@@ -1339,6 +1339,10 @@ summary {
 .scan-list li .result {
   margin-top: 4px;
 }
+.range-reference {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
 .scan-coverage {
   margin-top: 24px;
 }
