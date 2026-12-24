@@ -293,3 +293,20 @@ test("troubleshooting guides connect the home page, evidence, and local checker"
   }
   expect((await request.get("/articles/not-a-guide")).status()).toBe(404);
 });
+
+test("offers the public example and a local check in each article", async ({ request }) => {
+  for (const path of [
+    articlePath,
+    mcpArticlePath,
+    migrationPath,
+    studyPath,
+    "/articles/npm-behavior-study-2026-11",
+    "/articles/sharp-could-not-load-linux",
+  ]) {
+    const html = await (await request.get(path)).text();
+    const example = html.match(/<aside class="article-example".*?<\/aside>/s)?.[0];
+    expect(example, path).toContain('href="/scan#example"');
+    expect(example, path).toContain('href="/scan"');
+    expect(example, path).toContain("typescript@^5.0.0");
+  }
+});

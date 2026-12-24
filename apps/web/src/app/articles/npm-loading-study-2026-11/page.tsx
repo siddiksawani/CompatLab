@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Breadcrumbs } from "../../../components/breadcrumbs";
+import { ArticleExample } from "../../../components/project-link";
 import { DocumentLayout } from "../../../components/section-navigation";
 import { novemberStudyArticle as article, articleDate } from "../../../content/articles";
 import study from "../../../content/npm-loading-study-2026-11.json";
@@ -75,6 +76,10 @@ export default async function NovemberStudy() {
           in your lockfile and see its import and require results.
         </p>
       </header>
+      <ArticleExample>
+        The study used a frozen set of versions. Compare your own resolved versions against the
+        current public catalog.
+      </ArticleExample>
 
       <p>
         Follow-up:{" "}

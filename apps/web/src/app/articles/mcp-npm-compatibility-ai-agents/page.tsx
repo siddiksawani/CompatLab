@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { ArticleExample } from "../../../components/project-link";
 import { DocumentLayout } from "../../../components/section-navigation";
 import { mcpArticle as article, articleDate, migrationArticle } from "../../../content/articles";
 import { pageMetadata, publicOrigin } from "../../../server/metadata";
@@ -99,6 +100,10 @@ export default async function McpArticle() {
           include the report in the answer.
         </p>
       </header>
+      <ArticleExample>
+        Find exact matches locally, then give your agent just the public report link for the
+        dependency you want to investigate.
+      </ArticleExample>
       <p>
         <a href="https://modelcontextprotocol.io/docs/learn/architecture">
           Model Context Protocol (MCP)

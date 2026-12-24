@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "../../../components/breadcrumbs";
 import { packageEvidencePath, packageOverviewPath } from "../../../components/labels";
+import { ArticleExample } from "../../../components/project-link";
 import { DocumentLayout } from "../../../components/section-navigation";
 import { articleDate } from "../../../content/articles";
 import { guides } from "../../../content/troubleshooting";
@@ -70,6 +71,10 @@ export default async function Troubleshooting(props: Props) {
         <a href={packageEvidencePath(guide.name, guide.version)}>Version details</a> ·{" "}
         <a href={packageOverviewPath(guide.name)}>Other tested versions</a>
       </p>
+      <ArticleExample>
+        Look for <code>{guide.name}</code> in your lockfile. Check the installed version and runtime
+        before applying the advice below.
+      </ArticleExample>
       <h2 id="inspect">What to inspect first</h2>
       <p>{guide.inspect}</p>
       <h2 id="check">Try a small test</h2>
@@ -83,8 +88,7 @@ export default async function Troubleshooting(props: Props) {
       </pre>
       <p>{guide.interpret}</p>
       <p>
-        See <a href={guide.source}>{guide.reference}</a> or{" "}
-        <a href="/scan">compare your lockfile locally</a>.
+        See <a href={guide.source}>{guide.reference}</a>.
       </p>
     </DocumentLayout>
   );
