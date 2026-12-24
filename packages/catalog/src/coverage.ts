@@ -140,10 +140,14 @@ export async function watchReleases(
 const rankActor = "operator:coverage-ranking";
 async function rankCapacity(tx: CatalogTransaction, matrixId: string) {
   if (!(await canWatch(tx, matrixId))) return 0;
+  // The deployed operator trigger preserves the application actor inside details.
   const available = await tx.execute<{ capacity: number }>(sql`
  SELECT 200-count(*)::int AS capacity FROM coverage_targets WHERE state IN ('pending','submitted')
  HAVING NOT EXISTS (
-   SELECT 1 FROM audit_events WHERE actor=${rankActor} AND action='coverage_targets_added'
+   SELECT 1 FROM audit_events WHERE action='coverage_targets_added'
+   AND (actor=${rankActor} OR (
+     actor='database:' || current_user AND details->>'claimedActor'=${rankActor}
+   ))
    AND created_at>=date_trunc('day',now(),'UTC')
  )`);
   return Math.max(0, Math.min(3, available.rows[0]?.capacity ?? 0));

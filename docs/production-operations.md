@@ -378,7 +378,9 @@ blocked or failed targets through coverage-status. The watch never retries termi
 
 After the latest-tag check, the same service can enqueue up to three additional exact versions
 once per UTC day. A separate audit event for `operator:coverage-ranking` makes retries and
-concurrent invocations idempotent. The daily cap applies across matrices. The watch checks
+concurrent invocations idempotent. With the deployed grants the database records the operator
+role as the actor and the scheduler identity in `details.claimedActor`.
+The daily cap applies across matrices. The watch checks
 capacity, maintenance and worker availability again after the network calls and skips a
 truncated or changing catalog. The ordinary coverage worker resolves the exact version before
 admission. All existing block, priority, rate and sandbox limits apply. No code runs in the watch.
