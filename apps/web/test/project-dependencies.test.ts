@@ -7,6 +7,7 @@ import {
   maxInputBytes,
   projectDependencies,
 } from "../src/components/project-dependencies.js";
+import { parsePublicIndex } from "../src/components/public-index.js";
 
 const catalog = [{ name: "express", version: "5.2.1", id: "example" }];
 function compare(data: unknown, dev = true) {
@@ -340,4 +341,32 @@ it("checks modern Yarn npm resolutions, excluding aliases and local workspaces",
   );
   expect(rows.map((x) => x.source)).toEqual(["npm", "external", "external"]);
   expect(() => projectDependencies("__metadata:\n  version: 12", true)).toThrow(/Yarn/);
+});
+
+it("validates the compact catalog version and rejects invalid cross references", () => {
+  const data = {
+    schemaVersion: 1,
+    limited: false,
+    runtimes: [[{ profileId: "node_24", runtime: "Node.js 24.0.0" }]],
+    reports: [
+      {
+        name: "host",
+        version: "1.0.0",
+        runtimes: 0,
+        id: "5febf9eb-c12c-4a45-9310-0a4dd61d45c7",
+        observed: null,
+        outcome: "p",
+        results: "pf",
+      },
+    ],
+    dependencies: [["child", "1.0.0", 0, "p-"]],
+  };
+  expect(parsePublicIndex(data)).toEqual(data);
+  for (const bad of [
+    { ...data, schemaVersion: 2 },
+    { ...data, runtimes: [] },
+    { ...data, dependencies: [["child", "1.0.0", 5, "p-"]] },
+    { ...data, dependencies: [["child", "1.0.0", 0, "p"]] },
+  ])
+    expect(() => parsePublicIndex(bad)).toThrow();
 });

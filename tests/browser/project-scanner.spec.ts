@@ -14,6 +14,19 @@ test("matches locally and links the exact report without uploading names or crea
   await page.goto("/");
   await page.getByRole("link", { name: "Check a package.json or lockfile" }).click();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", page.url());
+  const endpoint = "/api/v1/project-catalog";
+  const index = await request.get(endpoint, { headers: { "accept-encoding": "gzip" } });
+  expect(index.status()).toBe(200);
+  expect(index.headers()["content-encoding"]).toBe("gzip");
+  const etag = index.headers().etag;
+  if (!etag) throw new Error("Missing catalog revision");
+  expect(await index.json()).toMatchObject({
+    schemaVersion: 1,
+    limited: false,
+    reports: [{ name: "compatlab-browser-fixture", version: "1.0.0" }],
+  });
+  expect((await request.get(endpoint, { headers: { "if-none-match": etag } })).status()).toBe(304);
+  expect((await request.get(`${endpoint}?name=unused`)).status()).toBe(400);
   const html = await (await request.get("/scan")).text();
   expect(html).toContain('href="/npm/compatlab-browser-fixture/1.0.0"');
   expect(await (await request.get("/sitemaps/pages.xml")).text()).toContain("/scan</loc>");
@@ -163,8 +176,16 @@ test("distinguishes example use, file attempts and successful comparisons withou
   request,
 }) => {
   await fixture(request, "reset");
-  await requestScan(page, "compatlab-browser-fixture");
-  await finish(page, request, "execute-mixed");
+  // A late report page view must never enter the scanner-only activity observer.
+  const setup = await page.context().newPage();
+  try {
+    await requestScan(setup, "compatlab-browser-fixture");
+    await finish(setup, request, "execute-mixed");
+  } finally {
+    await setup.close();
+  }
+  // Keep repeated attempts in one activity window until the explicit rollover below.
+  await page.clock.setFixedTime(new Date("2026-12-01T12:09:59Z"));
   const actions: string[] = [];
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "doNotTrack", { value: "0", configurable: true });
@@ -216,8 +237,11 @@ test("distinguishes example use, file attempts and successful comparisons withou
   await choose(JSON.stringify({ dependencies: devDependencies }));
   await expect(page.locator(".range-reference")).toHaveCount(0);
   await expect.poll(() => actions).toEqual(["project_partial", "project_none"]);
+  await page.clock.setFixedTime(new Date("2026-12-01T12:10:00Z"));
   await choose(JSON.stringify({ dependencies }));
-  await expect.poll(() => actions).toEqual(["project_partial", "project_none", "project_all"]);
+  await expect
+    .poll(() => actions.slice().sort())
+    .toEqual(["project_all", "project_file_selected", "project_none", "project_partial"]);
   const link = page.locator(".scan-list a");
   await link.evaluate((el) => el.addEventListener("click", (event) => event.preventDefault()));
   await link.click();

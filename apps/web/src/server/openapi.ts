@@ -6,6 +6,7 @@ import {
   searchResponseSchema,
 } from "@compatlab/contracts";
 import { z } from "zod";
+import { publicIndexSchema } from "../components/public-index";
 
 const error = (description: string) => ({
   description,
@@ -62,6 +63,16 @@ export function publicOpenApi(origin: string) {
     security: [],
     externalDocs: { url: `${origin}/api` },
     paths: {
+      "/api/v1/project-catalog": {
+        get: {
+          operationId: "getProjectCatalog",
+          summary: "Download public root loading evidence for local comparisons",
+          responses: {
+            ...responses("ProjectCatalog"),
+            "304": { description: "The current catalog matches If-None-Match." },
+          },
+        },
+      },
       "/api/v1/search": {
         get: {
           operationId: "searchPackages",
@@ -124,6 +135,7 @@ export function publicOpenApi(origin: string) {
     },
     components: {
       schemas: {
+        ProjectCatalog: z.toJSONSchema(publicIndexSchema),
         SearchResponse: z.toJSONSchema(searchResponseSchema),
         PackageResponse: z.toJSONSchema(packageResponseSchema),
         ReportEnvelope: z.toJSONSchema(reportEnvelopeSchema),

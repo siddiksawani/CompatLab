@@ -249,6 +249,22 @@ const projectPreview = previewSchema.extend({
 export const PROJECT_REPORT_LIMIT = 2_000;
 export const PROJECT_DEPENDENCY_LIMIT = 5_000;
 
+// Reports are immutable. Recheck selection and the independent dependency exclusions
+// in the same read snapshot before reusing any precomputed public rows.
+export async function projectSelectionRevision(db: CatalogReader, matrixId: string) {
+  z.uuid().parse(matrixId);
+  const result = await db.execute<{ revision: string }>(sql`
+    SELECT encode(sha256(convert_to(jsonb_build_array(
+      ${matrixId}::text,
+      (SELECT jsonb_agg(chosen.id ORDER BY chosen.id) ${selectedVersions(matrixId)}),
+      (SELECT jsonb_agg(jsonb_build_array(p.name,v.version,v.id,v.integrity,v.integrity_anomaly) ORDER BY v.id)
+        FROM package_versions v JOIN packages p ON p.id=v.package_id),
+      (SELECT jsonb_agg(jsonb_build_array(scope,subject) ORDER BY scope,subject)
+        FROM blocks WHERE revoked_at IS NULL AND scope IN ('package','artifact'))
+    )::text,'UTF8')),'hex') AS revision`);
+  return z.string().length(64).parse(result.rows[0]?.revision);
+}
+
 export async function discoverProjectCatalog(
   db: CatalogReader,
   matrixId: string,
