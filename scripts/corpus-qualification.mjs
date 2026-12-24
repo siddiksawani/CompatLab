@@ -27,6 +27,7 @@ import { createControlServer } from "../services/control/dist/server.js";
 import {
   buildRuntimeImages,
   collectSnapshots,
+  hostedWorkerCapabilities,
   recoverResources,
 } from "../services/worker/dist/index.js";
 
@@ -78,19 +79,7 @@ try {
     },
     actor,
   );
-  const worker = await registerWorker(
-    catalog.db,
-    {
-      platform: "linux_amd64_glibc",
-      preparationProfiles: [PREPARATION_PROFILE_REVISION],
-      imageDigests: images.map((image) => image.imageId),
-      harnessRevision: "load_v3",
-      planRevision: "explicit_exports_v1",
-      policyRevision: "runtime_limits_v2",
-    },
-    3,
-    actor,
-  );
+  const worker = await registerWorker(catalog.db, hostedWorkerCapabilities(images), 3, actor);
   const token = join(base, "token");
   await writeFile(token, worker.token, { mode: 0o600 });
   server = createControlServer(catalog.db);
@@ -146,6 +135,16 @@ try {
     assert.equal(report.cells.length, 16);
     assert.equal(report.artifact.integrity, pinned.integrity);
     assert.ok(report.observedAt);
+    if (pinned.name === "mime-types") {
+      const dependency = report.dependencies?.find((row) => row.name === "mime-db");
+      assert.ok(dependency, "The hosted worker must publish its installed mime-db results");
+      assert.deepEqual(
+        dependency.results.map((row) => [row.profileId, row.mode, row.outcome]).sort(),
+        report.matrix.images
+          .flatMap(({ profileId }) => ["esm", "commonjs"].map((mode) => [profileId, mode, "pass"]))
+          .sort(),
+      );
+    }
     const infrastructure =
       report.preparation.failure?.origin === "infrastructure" ||
       report.cells.some((cell) => cell.failure?.origin === "infrastructure");
@@ -160,6 +159,7 @@ try {
       outcome: report.outcome,
       coverageComplete: report.coverageComplete,
       preparation: report.preparation.outcome,
+      dependencyCount: report.dependencies?.length ?? 0,
       preparationFailure: report.preparation.failure?.classification ?? null,
       infrastructure,
       elapsedMs: Math.round(performance.now() - started),

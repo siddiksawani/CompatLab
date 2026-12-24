@@ -1,12 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  PREPARATION_PROFILE_REVISION,
-  PROBE_HARNESS_REVISION,
-  PROBE_PLAN_REVISION,
-  PROBE_POLICY_REVISION,
-} from "../packages/contracts/dist/index.js";
-import { buildRuntimeImages } from "../services/worker/dist/index.js";
+import { buildRuntimeImages, hostedWorkerCapabilities } from "../services/worker/dist/index.js";
 
 const directory = process.argv[2];
 if (!directory) throw new Error("Pass an existing private export directory.");
@@ -21,14 +15,7 @@ await writeFile(
   JSON.stringify(
     {
       capacity: 2,
-      capabilities: {
-        platform: "linux_amd64_glibc",
-        preparationProfiles: [PREPARATION_PROFILE_REVISION],
-        imageDigests: images.map((image) => image.imageId),
-        harnessRevision: PROBE_HARNESS_REVISION,
-        planRevision: PROBE_PLAN_REVISION,
-        policyRevision: PROBE_POLICY_REVISION,
-      },
+      capabilities: hostedWorkerCapabilities(images),
     },
     null,
     2,

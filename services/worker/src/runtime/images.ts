@@ -1,5 +1,15 @@
 import { fileURLToPath } from "node:url";
-import { type RuntimeImage, runtimeImageSchema, runtimeMatrixSchema } from "@compatlab/contracts";
+import {
+  DEPENDENCY_LOADING_REVISION,
+  PREPARATION_PROFILE_REVISION,
+  PROBE_HARNESS_REVISION,
+  PROBE_PLAN_REVISION,
+  PROBE_POLICY_REVISION,
+  type RuntimeImage,
+  runtimeImageSchema,
+  runtimeMatrixSchema,
+  workerCapabilitiesSchema,
+} from "@compatlab/contracts";
 import {
   RUNTIME_BASE_IMAGE,
   RUNTIME_PROFILES,
@@ -8,6 +18,19 @@ import {
 } from "@compatlab/engine";
 import { docker } from "../command.js";
 import { assertPreparationHost } from "../preparation/prepare.js";
+
+/** Shared by deployment and the public corpus qualification on Linux. */
+export function hostedWorkerCapabilities(images: readonly RuntimeImage[]) {
+  return workerCapabilitiesSchema.parse({
+    platform: "linux_amd64_glibc",
+    dependencyRevision: DEPENDENCY_LOADING_REVISION,
+    preparationProfiles: [PREPARATION_PROFILE_REVISION],
+    imageDigests: images.map((image) => image.imageId),
+    harnessRevision: PROBE_HARNESS_REVISION,
+    planRevision: PROBE_PLAN_REVISION,
+    policyRevision: PROBE_POLICY_REVISION,
+  });
+}
 
 export async function buildRuntimeImages(
   ids = RUNTIME_PROFILES.map((profile) => profile.id),
