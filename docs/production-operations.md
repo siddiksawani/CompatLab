@@ -193,16 +193,17 @@ from server evidence reads. The fixed page/action pairs are page views on home/p
 search on home, version selection on package, and evidence opens/share copies on report pages.
 Rows retain only day, categories, coarse document-referrer source, voluntary research marker,
 automation flag and shared ten-minute windows, for 30 UTC days (at most 756 rows/day).
-project_entry counts clicks on /scan links grouped by the originating page category outside
+project_entry counts clicks on /scan and /scan#example links grouped by the originating page category outside
 the checker. Compare these with project page_view windows, which also include direct arrivals.
 On /scan, project_example counts example use and project_file_selected counts file choices.
-project_file_error covers oversized, unreadable, empty and invalid files on the initial attempt.
+project_file_error covers oversized, unreadable, empty and invalid input on the initial attempt.
 No filenames, sizes, error text, package names or dependency counts enter those signals.
-project_checked counts windows with a successful file comparison. The first
-comparison of each file contributes project_all, project_partial or project_none according
+project_checked counts windows with a successful file or submitted JSON comparison.
+Pasting alone sends no signal. Only the file picker counts as project_file_selected. The first
+comparison of each file or submitted paste contributes project_all, project_partial or project_none according
 to exact matches in the downloaded catalog. Outcomes can overlap within a window across
 files, so do not sum them to count checks. project_report_opened captures clicks on exact
-matches from real files. Examples, invalid files, alternative links and filter changes do
+matches from files or submitted JSON. Examples, invalid input, alternative links and filter changes do
 not generate checks. Match categories say nothing about runtime success.
 Neither windows nor unflagged automation are people, sessions, clicks, conversions or adoption.
 No per-visitor funnel or repeat-user claim can be reconstructed. Keep volunteered task outcomes separate.

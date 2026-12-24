@@ -71,12 +71,12 @@ test("offers local project checks near package and report headings", async ({ pa
     "/npm/compatlab-browser-fixture/1.0.0",
   ]) {
     await page.goto(path);
-    const link = page.getByRole("main").getByRole("link", { name: "Check your project locally" });
+    const link = page.getByRole("main").getByRole("link", { name: "Check my lockfile" });
     await expect(link).toHaveAttribute("href", "/scan");
     await expect(link).toBeInViewport();
     await expectResponsiveLayout(page);
   }
-  await page.getByRole("link", { name: "Check your project locally" }).click();
+  await page.getByRole("link", { name: "Check my lockfile" }).click();
   await expect(page.locator("#project-file")).toBeVisible();
   expect(await (await fixture(request, "counts")).json()).toEqual(before);
 });

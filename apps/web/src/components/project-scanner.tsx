@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { recordBrowserAction } from "./browser-activity";
 import { labels } from "./labels";
 import { decodeCatalog, type ProjectCatalog, type ProjectReport } from "./project-catalog";
@@ -17,7 +17,7 @@ function compare(text: string, dev: boolean, reports: ProjectReport[]) {
 
 export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
   const reports = useMemo(() => decodeCatalog(catalog), [catalog]);
-  const [fileRead, setFileRead] = useState(0);
+  const [comparisonId, setComparisonId] = useState(0);
   const measured = useRef(0);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -28,6 +28,8 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
   const [runtime, setRuntime] = useState("All runtimes");
   const sequence = useRef(0);
   const file = useRef<HTMLInputElement>(null);
+  const paste = useRef<HTMLTextAreaElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const result = useMemo(() => compare(text, dev, reports), [text, dev, reports]);
   const matches = useMemo(() => {
     const failed = (report: ProjectReport) =>
@@ -43,8 +45,9 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
 
   useEffect(() => {
     // Count the first comparison only. An example, a stale read or a filter change is not a check.
-    if (!fileRead || fileRead !== sequence.current || fileRead === measured.current) return;
-    measured.current = fileRead;
+    if (!comparisonId || comparisonId !== sequence.current || comparisonId === measured.current)
+      return;
+    measured.current = comparisonId;
     if (!result?.matches) {
       recordBrowserAction("project_file_error");
       return;
@@ -56,17 +59,36 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
           ? "project_partial"
           : "project_all",
     );
-  }, [fileRead, result]);
+  }, [comparisonId, result]);
 
-  function reset(value = "") {
-    setFileRead(0);
+  const reset = useCallback((value = "", keepDraft = false) => {
+    setComparisonId(0);
     sequence.current++;
     if (file.current) file.current.value = "";
+    if (!keepDraft && paste.current) paste.current.value = "";
     setText(value);
     setError("");
     setLimit(25);
     setMatchLimit(50);
+  }, []);
+
+  function comparePaste() {
+    const data = paste.current?.value ?? "";
+    reset("", true);
+    if (!data) {
+      setError("Paste the contents of package.json or package-lock.json.");
+      recordBrowserAction("project_file_error");
+      return;
+    }
+    if (data.length > maxInputBytes) {
+      setError("Paste up to 4 MiB of JSON.");
+      recordBrowserAction("project_file_error");
+      return;
+    }
+    setComparisonId(sequence.current);
+    setText(data);
   }
+
   async function read(input: File) {
     reset();
     recordBrowserAction("project_file_selected");
@@ -80,7 +102,7 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
       const data = await input.text();
       if (request !== sequence.current) return;
       if (!data) setError("This file is empty.");
-      setFileRead(request);
+      setComparisonId(request);
       setText(data);
     } catch {
       if (request === sequence.current) {
@@ -89,15 +111,33 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
       }
     }
   }
-  function example() {
+  const example = useCallback(() => {
     const sample = reports.find((item) => item.name === "express") ?? reports[0];
-    if (sample) {
-      recordBrowserAction("project_example");
-      reset(
-        JSON.stringify({ dependencies: { [sample.name]: sample.version, typescript: "^5.0.0" } }),
-      );
+    if (!sample) return;
+    const failed = reports.find(
+      (item) =>
+        !item.via && item.name !== sample.name && item.profiles.some((p) => p.esm === "fail"),
+    );
+    const dependencies = {
+      typescript: "^5.0.0",
+      [sample.name]: sample.version,
+      ...(failed ? { [failed.name]: failed.version } : {}),
+    };
+    recordBrowserAction("project_example");
+    reset(JSON.stringify({ dependencies }));
+  }, [reports, reset]);
+
+  useEffect(() => {
+    if (location.hash === "#example" && sequence.current === 0) example();
+  }, [example]);
+
+  useEffect(() => {
+    if (text && heading.current) {
+      heading.current.focus({ preventScroll: true });
+      heading.current.scrollIntoView({ block: "start" });
     }
-  }
+  }, [text]);
+
   const message = error || result?.error;
   return (
     <>
@@ -116,6 +156,23 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
             if (item) void read(item);
           }}
         />
+        <details className="scan-paste">
+          <summary>Paste JSON instead</summary>
+          <label htmlFor="project-json">package.json or package-lock.json contents</label>
+          <textarea
+            ref={paste}
+            id="project-json"
+            rows={5}
+            autoComplete="off"
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
+            aria-describedby="scan-limits"
+          />
+          <button type="button" onClick={comparePaste}>
+            Compare pasted JSON
+          </button>
+        </details>
         <div className="actions">
           <button type="button" className="secondary" onClick={example}>
             Try an example
@@ -135,21 +192,34 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
           )}
         </div>
         <p className="fine" id="scan-limits">
-          Up to 4 MiB and 5,000 entries. No upload, installs or new scans. This page downloaded{" "}
-          {catalog.limited ? "a partial catalog of " : ""}
-          {reports.length} public version summaries. We count example use, file selections, errors,
-          match coverage and exact report opens. File contents, names, versions and counts stay out
-          of these <a href="/privacy#retention">activity signals</a>.
+          For exact versions, use package-lock.json. Up to 4 MiB and 5,000 entries. No uploads or
+          installs.
         </p>
+        <details>
+          <summary>Coverage and privacy</summary>
+          <p className="fine">
+            This page downloaded {catalog.limited ? "a partial catalog of " : ""}
+            {reports.length} public version summaries. We count example use, file selections,
+            errors, match coverage and exact report opens. File contents, names, versions and counts
+            stay out of these <a href="/privacy#retention">activity signals</a>.
+          </p>
+        </details>
       </div>
       <noscript>Enable JavaScript to compare your file locally.</noscript>
       {message && <p role="alert">{message}</p>}
       {result?.matches && (
         <section aria-label="Comparison results">
-          <h2 aria-live="polite">
+          <h2 ref={heading} tabIndex={-1} aria-live="polite">
+            {!comparisonId && "Example · "}
             {result.matches.length} exact {result.matches.length === 1 ? "match" : "matches"} ·{" "}
             {result.gaps.length} unmatched
           </h2>
+          {!comparisonId && (
+            <p>
+              This example uses public packages. <a href="#project-file">Choose your own file</a> to
+              compare your dependencies locally.
+            </p>
+          )}
           {result.matches.length > 0 && (
             <>
               <div className="actions scan-select">
@@ -190,7 +260,7 @@ export function ProjectScanner({ catalog }: { catalog: ProjectCatalog }) {
                         <a
                           href={`/reports/${report.id}${report.via ? "#dependencies" : ""}`}
                           onClick={() => {
-                            if (fileRead) recordBrowserAction("project_report_opened");
+                            if (comparisonId) recordBrowserAction("project_report_opened");
                           }}
                         >
                           {report.name}@{report.version}

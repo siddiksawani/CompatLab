@@ -117,7 +117,10 @@ test("navigation highlights the current page and section links target real conte
 }) => {
   await page.goto("/");
   const mainNav = page.getByRole("navigation", { name: "Main navigation", exact: true });
-  await expect(mainNav.getByRole("link")).toHaveCount(4);
+  await expect(mainNav.getByRole("link")).toHaveCount(5);
+  const checker = mainNav.getByRole("link", { name: "Project checker" });
+  await expect(checker).toHaveAttribute("href", "/scan");
+  await expect(checker).toBeInViewport();
   await expect(mainNav.getByRole("link", { name: "Reports", exact: true })).toHaveAttribute(
     "href",
     "/npm/compatibility",

@@ -8,8 +8,8 @@ import { pageMetadata } from "../../server/metadata";
 import { projectCatalog } from "../../server/project-catalog";
 
 export const metadata = pageMetadata(
-  "Check package.json compatibility with Node.js, Bun and Deno",
-  "Compare a package.json or npm lockfile with exact-version import and require results. Check dependencies locally in your browser without uploading your project.",
+  "npm compatibility checker for Node.js, Bun and Deno",
+  "Check package.json or package-lock.json against exact-version import and require results. Paste JSON, choose a file or try an example. No upload required.",
   "/scan",
 );
 
@@ -29,8 +29,8 @@ export default async function ScanPage() {
       />
       <h1>Check your npm dependencies</h1>
       <p className="lede">
-        Moving to Bun or Deno? Compare your project with recorded Node.js, Bun and Deno loading
-        tests. Your file stays in this tab.
+        See which dependencies load on Node.js, Bun and Deno. Choose a file or paste JSON. Your file
+        or pasted text stays in this tab.
       </p>
       {catalog && reports.length ? (
         <ProjectScanner catalog={catalog} />

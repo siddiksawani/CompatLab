@@ -66,7 +66,7 @@ export function BrowserActivity() {
       if (
         location.pathname !== "/scan" &&
         event.target instanceof Element &&
-        event.target.closest('a[href="/scan"]')
+        event.target.closest('a[href="/scan"], a[href="/scan#example"]')
       )
         recordBrowserAction("project_entry");
     };

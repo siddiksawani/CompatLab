@@ -1,7 +1,10 @@
 export function ProjectLink() {
   return (
-    <a className="button" href="/scan" title="Compare package.json or an npm lockfile locally">
-      Check your project locally
-    </a>
+    <div className="actions project-links">
+      <a className="button" href="/scan">
+        Check my lockfile
+      </a>
+      <a href="/scan#example">See example results</a>
+    </div>
   );
 }
