@@ -178,6 +178,9 @@ importers:
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
+      rolldown:
+        specifier: 1.2.12
+        version: 1.2.12
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -2424,6 +2427,7 @@ snapshots:
       magic-string: 1.4.2
     optionalDependencies:
       vite: 8.3.2(@types/node@24.19.1)
+    optional: true
 
   '@vitest/spy@5.0.3': {}
 
@@ -2882,6 +2886,7 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.19.1
       fsevents: 2.3.3
+    optional: true
 
   vite@8.3.2(@types/node@24.19.1)(yaml@2.9.1):
     dependencies:
@@ -2938,6 +2943,7 @@ snapshots:
       '@types/node': 24.19.1
     transitivePeerDependencies:
       - msw
+    optional: true
 
   which@2.0.2:
     dependencies:

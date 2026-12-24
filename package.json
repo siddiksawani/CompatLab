@@ -14,7 +14,7 @@
     "typecheck:tests": "tsc -p tsconfig.tests.json --noEmit && tsc -p tsconfig.database-tests.json --noEmit && tsc -p tsconfig.browser-tests.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "pnpm lint && pnpm build && pnpm --filter @compatlab/web typecheck && pnpm typecheck:tests && pnpm test && python3 -m unittest discover -s infra/tests -v && python3 docs/studies/npm-behavior-2026-11/publish.py --check",
+    "check": "pnpm lint && pnpm build && pnpm --filter @compatlab/web typecheck && pnpm typecheck:tests && pnpm checker:build && pnpm test && python3 -m unittest discover -s infra/tests -v && python3 docs/studies/npm-behavior-2026-11/publish.py --check",
     "cli": "node apps/cli/dist/bin.js",
     "test:sandbox": "node scripts/sandbox-smoke.mjs",
     "test:preparation": "node scripts/preparation-smoke.mjs",
@@ -27,14 +27,16 @@
     "web:build": "pnpm build && pnpm --filter @compatlab/web build",
     "web:dev": "pnpm build && pnpm --filter @compatlab/web dev",
     "test:browser": "tsc -p tsconfig.browser-fixtures.json && playwright test",
-    "test:maintainers": "node scripts/maintainer-smoke.mjs"
+    "test:maintainers": "node scripts/maintainer-smoke.mjs",
+    "checker:build": "tsc -p tools/checker/tsconfig.json && node tools/checker/build.mjs && node tools/checker/dist/compatlab.cjs --version"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@biomejs/biome": "2.5.15",
-    "@types/node": "24.19.1",
-    "typescript": "7.0.2",
-    "vitest": "5.0.3",
     "@playwright/test": "1.63.0",
-    "@axe-core/playwright": "4.13.0"
+    "@types/node": "24.19.1",
+    "rolldown": "1.2.12",
+    "typescript": "7.0.2",
+    "vitest": "5.0.3"
   }
 }

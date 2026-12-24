@@ -39,8 +39,8 @@ export type ProjectCatalog = {
     version: string;
     id: string;
     runtimes: number;
-    earlier?: true;
-    partial?: true;
+    earlier?: true | undefined;
+    partial?: true | undefined;
     outcome: string;
     observed: string | null;
     results: string;

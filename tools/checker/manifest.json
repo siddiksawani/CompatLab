@@ -1,0 +1,16 @@
+{
+  "name": "compatlab",
+  "version": "0.1.0",
+  "description": "Compare a local manifest or lockfile with public Node.js, Bun and Deno loading evidence.",
+  "license": "MIT",
+  "homepage": "https://compatlab.me/scan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddiksawani/CompatLab.git",
+    "directory": "tools/checker"
+  },
+  "engines": { "node": ">=22" },
+  "bin": { "compatlab": "compatlab.cjs" },
+  "files": ["compatlab.cjs", "THIRD_PARTY_NOTICES.txt"],
+  "keywords": ["bun", "deno", "node", "lockfile", "compatibility"]
+}
