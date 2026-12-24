@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { compatibilityOutcomeSchema } from "@compatlab/contracts";
 import { expect, it } from "vitest";
 import { decodeCatalog, encodeOutcomes } from "../src/components/project-catalog.js";
@@ -213,4 +214,72 @@ it("preserves a range example's parent and favors the direct report at the same 
   ]) {
     expect(matchDependencies(entries, list)[0]?.reference).toBe(catalog[0]);
   }
+});
+
+it("walks pnpm workspace snapshots, ignoring package manager pins and dev-only paths", () => {
+  const lock = `---
+lockfileVersion: '9.0'
+importers:
+  .:
+    packageManagerDependencies: {pnpm: 12.8.1}
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      lib: {specifier: ^1, version: 1.0.0(peer@2.0.0)}
+      local: {version: 'link:../local'}
+      other: {version: 'lib@1.0.0'}
+    devDependencies:
+      tool: {version: 5.0.0}
+  apps/test:
+    dependencies:
+      private: {version: 3.0.0}
+packages:
+  lib@1.0.0: {}
+  '@scope/nested@2.1.0': {}
+  private@3.0.0:
+    resolution: {tarball: 'https://example.org/a.tgz'}
+  tool@5.0.0: {}
+snapshots:
+  lib@1.0.0(peer@2.0.0):
+    optionalDependencies: {'@scope/nested': 2.1.0}
+  '@scope/nested@2.1.0':
+    dependencies: {lib: 1.0.0(peer@2.0.0)}
+  private@3.0.0: {}
+  tool@5.0.0: {}`;
+  const rows = projectDependencies(lock, false);
+  expect(rows.filter((x) => x.source === "npm").map((x) => x.name)).toEqual([
+    "lib",
+    "@scope/nested",
+  ]);
+  expect(rows.filter((x) => x.source === "external").map((x) => x.name)).toEqual([
+    "local",
+    "other",
+    "private",
+  ]);
+  expect(projectDependencies(lock, true)).toHaveLength(6);
+});
+it("handles pnpm 6 and rejects aliases in YAML, invalid and unsupported documents", () => {
+  const lock = `lockfileVersion: '6.0'
+dependencies:
+  foo: {version: 1.2.3}
+packages:
+  /foo@1.2.3: {}`;
+  expect(projectDependencies(lock, true)).toEqual([{ name: "foo", spec: "1.2.3", source: "npm" }]);
+  for (const data of [
+    lock.replace("6.0", "12.0"),
+    `${lock}\nsecret: [`,
+    `${lock}\nx: &a [a]\ny: *a`,
+    `${lock}\n---\n${lock}`,
+  ])
+    expect(() => projectDependencies(data, true)).toThrow(/^(?!.*secret).+/);
+});
+
+it("compares the repository lockfile without package manager binaries", () => {
+  const file = readFileSync(new URL("../../../pnpm-lock.yaml", import.meta.url), "utf8");
+  const entries = projectDependencies(file, true);
+  expect(entries.some((x) => x.name === "react" && x.source === "npm")).toBe(true);
+  expect(entries.some((x) => x.name.startsWith("@pnpm/exe."))).toBe(false);
+  expect(projectDependencies(file, false).length).toBeLessThan(entries.length);
 });

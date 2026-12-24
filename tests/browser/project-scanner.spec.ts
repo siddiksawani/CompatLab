@@ -35,6 +35,25 @@ test("matches locally and links the exact report without uploading names or crea
   await expect(page.getByText("@local/private-canary 1.2.3")).toBeVisible();
   await expect(page.locator(".scan-list a")).toHaveAttribute("href", path);
   await expect(page.getByText(/^Full report ·/)).toBeVisible();
+  await input.setInputFiles({
+    name: "pnpm-lock.yaml",
+    mimeType: "application/yaml",
+    buffer: Buffer.from(`lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      compatlab-browser-fixture: {version: 1.0.0}
+    devDependencies:
+      private-pnpm-canary: {version: 2.0.0}
+packages:
+  compatlab-browser-fixture@1.0.0: {}
+  private-pnpm-canary@2.0.0: {}
+snapshots:
+  compatlab-browser-fixture@1.0.0: {}
+  private-pnpm-canary@2.0.0: {}`),
+  });
+  await expect(page.getByText("private-pnpm-canary 2.0.0")).toBeVisible();
+  expect(seen.join("")).not.toContain("private-pnpm-canary");
   await page.getByLabel("Include dev dependencies").uncheck();
   await expect(page.getByText("1 exact match · 0 unmatched")).toBeVisible();
   await page.getByRole("combobox", { name: "Root loading method" }).selectOption("commonjs");
@@ -214,9 +233,9 @@ test("opens a no-file example from a report and compares pasted JSON only on req
       .getByRole("link", { name: "Project checker" }),
   ).toHaveAttribute("aria-current", "page");
   await expect.poll(() => actions).toContain("project_example");
-  await page.getByText("Paste JSON instead").click();
+  await page.getByText("Paste file contents instead").click();
   const paste = page.getByRole("textbox", { name: /package-lock.json contents/ });
-  const compare = page.getByRole("button", { name: "Compare pasted JSON" });
+  const compare = page.getByRole("button", { name: "Compare pasted file" });
   await paste.fill("{");
   await compare.click();
   await expect(page.locator(".scan").getByRole("alert")).toContainText("JSON");
