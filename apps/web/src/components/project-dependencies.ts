@@ -1,4 +1,5 @@
 import maxSatisfying from "semver/ranges/max-satisfying.js";
+import { pnpmEntries } from "./pnpm-lock";
 
 export const maxInputBytes = 4 * 1024 * 1024;
 const maxEntries = 5000;
@@ -45,13 +46,18 @@ function locked(name: string, item: RecordValue): Entry {
 export function projectDependencies(text: string, includeDev: boolean) {
   if (new TextEncoder().encode(text).length > maxInputBytes)
     throw new Error("Choose a file up to 4 MiB.");
-  let value: unknown;
-  try {
-    value = JSON.parse(text.replace(/^\uFEFF/, ""));
-  } catch {
-    throw new Error("Couldn’t read JSON. Choose package.json or package-lock.json.");
+  const source = text.replace(/^\uFEFF/, "").trimStart();
+  const isPnpm = !source.startsWith("{") && /^lockfileVersion:/m.test(source);
+  let input: RecordValue = {};
+  if (!isPnpm) {
+    try {
+      input = record(JSON.parse(source));
+    } catch {
+      throw new Error(
+        "Couldn’t read JSON. Choose package.json, package-lock.json or pnpm-lock.yaml.",
+      );
+    }
   }
-  const input = record(value);
   const entries = new Map<string, Entry>();
   let seen = 0;
   function count() {
@@ -61,7 +67,11 @@ export function projectDependencies(text: string, includeDev: boolean) {
   function add(item: Entry) {
     entries.set(JSON.stringify([item.name, item.spec, item.source]), item);
   }
-  if (input.lockfileVersion === 2 || input.lockfileVersion === 3) {
+  if (isPnpm) {
+    pnpmEntries(source, includeDev, count, (name, version, external) =>
+      add(dependency(name, version, external)),
+    );
+  } else if (input.lockfileVersion === 2 || input.lockfileVersion === 3) {
     for (const [path, raw] of Object.entries(record(input.packages))) {
       count();
       const pkg = record(raw);

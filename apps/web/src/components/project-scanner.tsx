@@ -90,12 +90,12 @@ export function ProjectScanner({
     const data = paste.current?.value ?? "";
     reset("", true);
     if (!data) {
-      setError("Paste the contents of package.json or package-lock.json.");
+      setError("Paste a manifest or lockfile.");
       recordBrowserAction("project_file_error");
       return;
     }
     if (data.length > maxInputBytes) {
-      setError("Paste up to 4 MiB of JSON.");
+      setError("Paste up to 4 MiB of text.");
       recordBrowserAction("project_file_error");
       return;
     }
@@ -157,13 +157,13 @@ export function ProjectScanner({
     <>
       <div className="scan-input">
         <label htmlFor="project-file">
-          <strong>Choose package-lock.json or package.json</strong>
+          <strong>Choose package.json, package-lock.json or pnpm-lock.yaml</strong>
         </label>
         <input
           type="file"
           id="project-file"
           ref={file}
-          accept=".json,application/json"
+          accept=".json,.yaml,.yml,application/json"
           aria-describedby="scan-limits"
           onChange={(event) => {
             const item = event.currentTarget.files?.[0];
@@ -171,8 +171,10 @@ export function ProjectScanner({
           }}
         />
         <details className="scan-paste">
-          <summary>Paste JSON instead</summary>
-          <label htmlFor="project-json">package.json or package-lock.json contents</label>
+          <summary>Paste file contents instead</summary>
+          <label htmlFor="project-json">
+            package.json, pnpm-lock.yaml or package-lock.json contents
+          </label>
           <textarea
             ref={paste}
             id="project-json"
@@ -184,7 +186,7 @@ export function ProjectScanner({
             aria-describedby="scan-limits"
           />
           <button type="button" onClick={comparePaste}>
-            Compare pasted JSON
+            Compare pasted file
           </button>
         </details>
         <div className="actions">
@@ -206,8 +208,7 @@ export function ProjectScanner({
           )}
         </div>
         <p className="fine" id="scan-limits">
-          For exact versions, use package-lock.json. Up to 4 MiB and 5,000 entries. No uploads or
-          installs.
+          For exact versions, use a lockfile. Up to 4 MiB and 5,000 entries. No uploads or installs.
         </p>
         <details>
           <summary>Coverage and privacy</summary>

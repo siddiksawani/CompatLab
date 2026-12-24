@@ -6,7 +6,7 @@ import { pageMetadata } from "../../server/metadata";
 
 export const metadata = pageMetadata(
   "npm compatibility checker for Node.js, Bun and Deno",
-  "Check package.json or package-lock.json against exact-version import and require results. Paste JSON, choose a file or try an example. No upload required.",
+  "Check package.json, package-lock.json or pnpm-lock.yaml against exact-version import and require results. Paste text, choose a file or try an example. No upload required.",
   "/scan",
 );
 
@@ -21,16 +21,18 @@ export default function ScanPage() {
       />
       <h1>Check your npm dependencies</h1>
       <p className="lede">
-        See which dependencies load on Node.js, Bun and Deno. Choose a file or paste JSON. Your file
-        or pasted text stays in this tab.
+        See which dependencies load on Node.js, Bun and Deno. Choose a file or paste its contents.
+        Your file or pasted text stays in this tab.
       </p>
       <ProjectChecker />
       <h2>How to use the results</h2>
       <p>
-        Start with <code>package-lock.json</code> for exact versions, including transitive
-        dependencies. A <code>package.json</code> checks direct and optional declarations. For a
-        range such as <code>^5.0.0</code>, the highest matching catalog version is shown separately.
-        Only a resolved version can establish an exact match. Peer declarations alone are excluded.
+        Use <code>pnpm-lock.yaml</code> (lockfile 6 or 9) or <code>package-lock.json</code> for
+        exact versions, including transitive dependencies. For pnpm we follow dependencies and
+        optional dependencies from all workspace importers. A <code>package.json</code> checks
+        direct and optional declarations. For a range such as <code>^5.0.0</code>, the highest
+        matching catalog version is shown separately. Only a resolved version can establish an exact
+        match. Peer declarations alone are excluded.
       </p>
       <p>
         A dependency without its own report can still match if we loaded it while testing another
