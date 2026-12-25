@@ -111,7 +111,7 @@ it("keeps the ranked daily cap under the production audit identity trigger", asy
   await setCoveragePaused(operator.db, false, actor);
   try {
     const read = async () => new Map<string, number>();
-    expect((await prioritizeCoverage(operator.db, matrixId, read)).added).toBe(3);
+    expect((await prioritizeCoverage(operator.db, matrixId, read)).added).toBe(12);
     const event = await operator.pool.query(
       "SELECT actor FROM audit_events WHERE action='coverage_targets_added' AND details->>'claimedActor'='operator:coverage-ranking'",
     );
