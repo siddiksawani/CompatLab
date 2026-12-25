@@ -32,7 +32,8 @@ export default function ApiGuide() {
       </p>
       <h2 id="read">Find existing evidence</h2>
       <p>
-        For local project checks, download the{" "}
+        To compare a local project, run <code>npx compatlab</code> with Node.js 22+ or use the{" "}
+        <a href="/scan">browser checker</a>. To build your own client, download the{" "}
         <a href="/api/v1/project-catalog">versioned JSON catalog</a> in one request. Send the
         previous ETag as If-None-Match to revalidate. The checker uses the same selection. No file
         or package list is required.

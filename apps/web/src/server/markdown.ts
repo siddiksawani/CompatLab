@@ -35,6 +35,7 @@ export function homeMarkdown(origin: string, reports: ReportPreview[], search?: 
   return [
     "# CompatLab",
     "Check whether an npm package loads with import and require in Node.js, Bun and Deno.",
+    "Run `npx compatlab` in a project directory with Node.js 22+ for all runtimes or `npx compatlab --runtime bun` for Bun. The [npm checker](https://www.npmjs.com/package/compatlab) compares locally without uploading your file or running dependencies.",
     `[Check a package.json or lockfile locally](${origin}/scan) to find exact matches and gaps in coverage.`,
     "Published npm packages are tested on Linux amd64 / glibc with pinned runtime images. Install scripts stay disabled. Loading success does not establish functional correctness or package safety.",
     `Search by name at ${origin}/ or read the [public API guide](${origin}/api). Reads never start scans.`,

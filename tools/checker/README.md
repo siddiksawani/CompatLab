@@ -1,11 +1,24 @@
 # CompatLab project checker
 
-With Node.js 22 or newer, run the checker in a project directory. Use the package tarball from the [checker release](https://github.com/siddiksawani/CompatLab/releases/tag/checker-v0.1.0), or build your own from the repository root with `pnpm checker:build` and run `npm pack` inside `tools/checker/dist`.
+Check which exact npm versions in your lockfile have loaded on Node.js, Bun and Deno. Run this in your project directory with Node.js 22 or newer.
 
 ```sh
-npx --package=/path/to/compatlab-0.1.0.tgz compatlab --runtime bun
-npx --package=/path/to/compatlab-0.1.0.tgz compatlab pnpm-lock.yaml --runtime deno --mode require --json
+npx compatlab
 ```
+
+## Check a migration
+
+```sh
+npx compatlab --runtime bun
+npx compatlab --runtime deno --mode require
+npx compatlab pnpm-lock.yaml --runtime node --json
+```
+
+The output lists observed failures first and links to the reports. An exact match means evidence exists for that version. Check the outcome for the runtime and loading mode you use. Unmatched dependencies still need testing.
+
+[Check a file in your browser](https://compatlab.me/scan) · [Try a public example](https://compatlab.me/scan#example) · [How the tests work](https://compatlab.me/methodology)
+
+## Privacy and limits
 
 The checker reads one local file and fetches the same public [catalog](https://compatlab.me/api/v1/project-catalog) for every project. It sends no file contents or package identifiers, starts no remote scans, installs no project dependencies and runs no project code. Your package manager downloads the checker itself. Terminal output and JSON can contain private dependency names. Keep them out of public CI logs.
 

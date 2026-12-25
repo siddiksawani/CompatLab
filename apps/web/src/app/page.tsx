@@ -1,6 +1,7 @@
 import { searchResponseSchema } from "@compatlab/contracts";
 import { headers } from "next/headers";
 import { labels, readError } from "../components/labels";
+import { ProjectCommand } from "../components/project-command";
 import { ReportPreviewCard } from "../components/report-preview";
 import { RuntimeLinks } from "../components/runtime-links";
 import { Search } from "../components/search";
@@ -26,7 +27,7 @@ export async function generateMetadata({
   const title = "CompatLab — npm compatibility for Node.js, Bun and Deno";
   const metadata = pageMetadata(
     title,
-    "CompatLab is an open-source npm compatibility checker. Compare recorded import and require results across pinned Node.js, Bun and Deno runtimes.",
+    "Check npm dependencies on Node.js, Bun and Deno with npx compatlab or in your browser. Compare exact versions with recorded import and require results.",
     "/",
     Object.keys(query).length === 0,
   );
@@ -68,18 +69,16 @@ export default async function Home({
         <div className="hero-search">
           <h1>Will your npm dependencies load on Node.js, Bun and Deno?</h1>
           <p className="lede">
-            Compare the versions in your lockfile with recorded import and require tests. See which
-            packages loaded, where they failed and what still needs testing in your app.
+            Match your lockfile against recorded import and require tests. See which versions
+            loaded, which failed and where evidence is missing. Your file stays local.
           </p>
+          <ProjectCommand />
           <div className="actions project-links">
             <a className="button" href="/scan">
               Check a package.json or lockfile
             </a>
             <a href="/scan#example">See example results</a>
           </div>
-          <p className="fine">
-            Your file stays in this tab. You can also look up one package below.
-          </p>
           <Search initialQuery={query} initialPackages={packages} initialError={error} />
           <div className="hero-links">
             <a className="text-link" href={novemberStudyArticle.path}>
@@ -171,17 +170,17 @@ export default async function Home({
       </section>
       <section className="cli-callout">
         <div>
-          <h2>Run the same checks on your own Linux host</h2>
+          <h2>Run new checks on a Linux host</h2>
           <p>
-            The engine and CLI are open source. Each report includes the inputs and runtime versions
-            you need to reproduce it.
+            The npm checker compares existing results. To test a published package or replay a
+            report, build the open-source engine on a dedicated Linux host with Docker and gVisor.
           </p>
           <a className="text-link" href="/methodology#local-cli">
-            CLI setup and requirements →
+            Engine setup and requirements →
           </a>
         </div>
         <pre>
-          <code>compatlab check express@5.2.1 --json</code>
+          <code>pnpm cli check express@5.3.0 --json</code>
         </pre>
       </section>
     </>

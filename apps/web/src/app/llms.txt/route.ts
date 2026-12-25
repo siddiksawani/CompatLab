@@ -27,6 +27,7 @@ export function GET() {
       `- [Node.js to Bun or Deno dependency checklist](${origin}${migrationArticle.path}): Exact-version loading evidence and follow-up application tests for Axios, Zod, Sharp and gRPC.`,
       `- [OpenAPI](${origin}/openapi.json): Anonymous read API contracts.`,
       `- [Sitemap](${origin}/sitemap.xml): Eligible package pages and report observations.`,
+      `- [Project checker](${origin}/scan): Run \`npx compatlab\` with Node.js 22+ to compare a local lockfile with public results. Use \`--runtime bun\` to filter or \`--json\` for every row. No dependencies are uploaded or executed. Output can contain private names.`,
       "## Optional",
       `- [Methodology](${origin}/methodology): Test environment and limitations.`,
       `- [Privacy and removal](${origin}/privacy#removal): Retention and correction requests.`,

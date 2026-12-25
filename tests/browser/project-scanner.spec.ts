@@ -303,3 +303,51 @@ test("opens a no-file example from a report and compares pasted JSON only on req
   expect(seen.join(" ")).not.toContain("pasted-canary");
   expect(await (await fixture(request, "counts")).json()).toEqual(before);
 });
+
+test("offers copyable npm commands without sending a project or starting a scan", async ({
+  page,
+  request,
+}) => {
+  await fixture(request, "reset");
+  const before = await (await fixture(request, "counts")).json();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          document.documentElement.dataset.copied = value;
+        },
+      },
+    });
+  });
+  for (const [path, command] of [
+    ["/", "npx compatlab"],
+    ["/scan", "npx compatlab"],
+    ["/bun-compatibility-checker", "npx compatlab --runtime bun"],
+    ["/deno-compatibility-checker", "npx compatlab --runtime deno"],
+  ] as const) {
+    const response = await page.goto(path);
+    expect(await response?.text()).toContain(`<code>${command}</code>`);
+    const panel = page.locator(".project-command");
+    await expect(panel.getByRole("link", { name: "CLI on npm" })).toHaveAttribute(
+      "href",
+      "https://www.npmjs.com/package/compatlab",
+    );
+    await panel.getByRole("button", { name: "Copy command" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-copied", command);
+    await expect(panel.getByRole("status")).toHaveText("Copied.");
+    await expectResponsiveLayout(page);
+  }
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.getByRole("button", { name: "Copy command" }).click();
+  await expect(page.getByRole("textbox", { name: "Copy command" })).toHaveValue(
+    "npx compatlab --runtime deno",
+  );
+  await expectResponsiveLayout(page);
+  for (const path of ["/methodology", "/api", "/privacy", "/index.md", "/llms.txt"]) {
+    const content = await request.get(path);
+    expect(content.status()).toBe(200);
+    expect(await content.text(), path).toContain("npx compatlab");
+  }
+  expect(await (await fixture(request, "counts")).json()).toEqual(before);
+});

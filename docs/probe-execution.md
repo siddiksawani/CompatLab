@@ -2,9 +2,13 @@
 
 The local engine loads public npm artifacts inside pinned runsc containers. It records raw loading evidence, static manifest observations, exact images, snapshot identity and coverage. The catalog adds versioned [classification and public report reads](reports.md). The worker runs with the [qualified lifecycle profile](worker-lifecycle.md).
 
+## Choose a checker
+
+For a local comparison against existing reports, use [`npx compatlab`](https://www.npmjs.com/package/compatlab) with Node.js 22 or newer. It reads a project file and downloads the public catalog. See [project checker options](../tools/checker/README.md).
+
 ## Build the CLI
 
-The CLI is a private workspace package in this repository, not a published npm package. A report download does not install a global `compatlab` executable. Do not use `npx compatlab` or install an unrelated package to resolve `command not found`.
+To run new checks or replay evidence, build the private `apps/cli` engine from this repository. A report download does not include the engine or its sandbox.
 
 Use Node.js 24.21.0 and pnpm 12.8.1, as pinned in `.node-version` and `package.json`. From a qualified Linux amd64 execution host:
 
