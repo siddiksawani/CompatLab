@@ -236,7 +236,27 @@ export function ProjectScanner({
             {result.matches.length} exact {result.matches.length === 1 ? "match" : "matches"} ·{" "}
             {result.gaps.length} unmatched
           </h2>
-          {!comparisonId && (
+          {comparisonId ? (
+            <details className="scan-coverage">
+              <summary>Did this check help you decide what to test next?</summary>
+              <p>
+                We’re looking for five developers making a real dependency decision.{" "}
+                <a
+                  href="https://github.com/siddiksawani/CompatLab/issues/58"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Share feedback on GitHub
+                </a>{" "}
+                about one public package, its version, your runtime and what you decided. Missing
+                results are useful too.
+              </p>
+              <p>
+                Comments are public. Keep your files, private package names and full output out of
+                your comment. The link sends no comparison data.
+              </p>
+            </details>
+          ) : (
             <p>
               This example uses public packages. <a href="#project-file">Choose your own file</a> to
               compare your dependencies locally.
@@ -346,8 +366,8 @@ export function ProjectScanner({
                 </p>
               )}
               <p>
-                Choose package-lock.json to check installed versions. Other versions outside a range
-                are for reference only. Test unmatched dependencies in your app.
+                Use a lockfile for exact versions. A missing result means we have no evidence for
+                that version. Test it in your app before switching runtimes.
               </p>
               <ul className="scan-list">
                 {result.gaps

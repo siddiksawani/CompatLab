@@ -32,6 +32,8 @@ test("matches locally and links the exact report without uploading names or crea
   expect(await (await request.get("/sitemaps/pages.xml")).text()).toContain("/scan</loc>");
   await page.getByRole("button", { name: "Try an example" }).click();
   await expect(page.getByText("Needs an exact version")).toBeVisible();
+  const invitation = page.getByText("Did this check help you decide what to test next?");
+  await expect(invitation).toHaveCount(0);
   const seen: string[] = [];
   page.on("request", (r) => seen.push(r.url() + (r.postData() ?? "")));
   const input = page.locator("#project-file");
@@ -46,6 +48,15 @@ test("matches locally and links the exact report without uploading names or crea
     ),
   });
   await expect(page.getByText("@local/private-canary 1.2.3")).toBeVisible();
+  await invitation.click();
+  const feedback = page.getByRole("link", { name: "Share feedback on GitHub" });
+  await expect(feedback).toHaveAttribute(
+    "href",
+    "https://github.com/siddiksawani/CompatLab/issues/58",
+  );
+  await expect(feedback).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(page.getByText(/Comments are public/)).toBeVisible();
+  await invitation.click();
   await expect(page.locator(".scan-list a")).toHaveAttribute("href", path);
   await expect(page.getByText(/^Full report ·/)).toBeVisible();
   await input.setInputFiles({
@@ -109,6 +120,8 @@ snapshots:
     ),
   });
   await expect(page.getByText("0 exact matches · 1 unmatched")).toBeVisible();
+  await expect(invitation).toBeVisible();
+  expect(seen.some((url) => url.startsWith("https://github.com/"))).toBe(false);
   await expect(
     page.getByRole("link", { name: "View separate report for compatlab-browser-fixture@1.0.0" }),
   ).toHaveAttribute("href", path);
@@ -116,6 +129,7 @@ snapshots:
   await expectResponsiveLayout(page);
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(page.locator(".scan-list")).toHaveCount(0);
+  await expect(invitation).toHaveCount(0);
   expect(seen.join(" ")).not.toContain("private-canary");
   expect(await (await fixture(request, "counts")).json()).toEqual(before);
 });

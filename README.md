@@ -41,7 +41,12 @@ Connect a remote MCP client to `https://compatlab.me/mcp` using Streamable HTTP.
 - [Loading study of 100 npm versions](https://compatlab.me/articles/npm-loading-study-2026-11) covers root and selected subpath loading.
 - [Behavior study of 24 selected npm versions](https://compatlab.me/articles/npm-behavior-study-2026-11) adds named API checks and selected upstream suites. Both studies link to their raw data and reproduction instructions.
 
-Using a package while moving to Bun or Deno? Share the exact version, import path and what happened in the [volunteer task](https://github.com/siddiksawani/CompatLab/issues/58). If the reports help with your migration, a GitHub star helps other developers find the project.
+**Trying Bun or Deno on a real project?** We’re looking for five developers to [share one dependency decision on GitHub](https://github.com/siddiksawani/CompatLab/issues/58). Run `npx compatlab --runtime bun` or [check a lockfile locally](https://compatlab.me/scan). Pick one public package, even if it had no match.
+
+- Which exact version, import path and runtime did you check?
+- What did you decide to test or change next? If you used an agent, which step helped or got in the way?
+
+Comments are public. Leave out private package names, project files and raw output.
 
 ## How it works
 
