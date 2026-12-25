@@ -22,7 +22,8 @@ export default function Methodology() {
         { id: "loading", label: "Loading checks" },
         { id: "outcomes", label: "Outcomes" },
         { id: "limits", label: "Limits" },
-        { id: "local-cli", label: "Local CLI" },
+        { id: "project-cli", label: "Project checker" },
+        { id: "local-cli", label: "Local engine" },
         { id: "retention", label: "Retention" },
         { id: "maintainers", label: "Maintainer tools" },
         { id: "assertions", label: "Assertions and CI" },
@@ -103,12 +104,18 @@ export default function Methodology() {
         stderr are logs, never verdicts. Only a named behavioral assertion can earn a separate
         probe-verified evidence label.
       </p>
-      <h2 id="local-cli">Run the local CLI</h2>
+      <h2 id="project-cli">Compare a project with existing reports</h2>
       <p>
-        The CLI is included in the source repository. It is not currently published as an npm
-        package, and downloading a report does not install a <code>compatlab</code> command. Use
-        Node.js 24.21.0 and pnpm 12.8.1 to build it, then run <code>pnpm cli</code> or the compiled
-        entry point below from the repository directory.
+        With Node.js 22 or newer, run <code>npx compatlab</code> from a project directory. The{" "}
+        <a href="https://www.npmjs.com/package/compatlab">npm checker</a> and the{" "}
+        <a href="/scan">browser checker</a> match exact versions against the same public catalog.
+        Both leave your project files on your device and run no dependency code.
+      </p>
+      <h2 id="local-cli">Run new tests with the local engine</h2>
+      <p>
+        New checks and report replay use a separate CLI in the source repository. Use Node.js
+        24.21.0 and pnpm 12.8.1 to build it, then run <code>pnpm cli</code> or the compiled entry
+        point below from the repository directory.
       </p>
       <p>
         Use a dedicated Linux amd64 host with the qualified Docker/runsc, mount and firewall

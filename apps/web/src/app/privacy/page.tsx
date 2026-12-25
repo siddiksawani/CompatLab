@@ -27,8 +27,11 @@ export default function Privacy() {
       <h2 id="requests">Request handling</h2>
       <p>
         The <a href="/scan">project checker</a> downloads public report summaries. Files and pasted
-        JSON are read in your tab. No contents or dependency names are sent for matching. Opening a
-        report or version link makes a normal page request.
+        text are read in your tab. The terminal command <code>npx compatlab</code> uses npm to
+        download the checker and requests the same public catalog from CompatLab. Neither sends file
+        contents or dependency names for matching. The CLI sends no usage events. Its output can
+        contain private names, so review it before sharing logs. Opening a report or version link
+        makes a normal page request.
       </p>
       <p>
         The ingress uses your network address to limit abuse. Admission stores a keyed identifier

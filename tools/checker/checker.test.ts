@@ -114,3 +114,12 @@ it("fails closed on unavailable, oversized or malformed evidence", async () => {
   ])
     await expect(run([file], async () => response)).rejects.toThrow(/catalog/);
 });
+
+it("keeps the private workspace from shadowing the published npx command", async () => {
+  const { default: workspace } = await import("../../package.json");
+  const { default: checker } = await import("./manifest.json");
+  expect(workspace.private).toBe(true);
+  expect(workspace.name).not.toBe(checker.name);
+  expect(checker).toMatchObject({ name: "compatlab", bin: { compatlab: "compatlab.cjs" } });
+  expect(await run(["--help"])).toContain("npx compatlab --runtime bun");
+});

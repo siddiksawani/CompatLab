@@ -1,10 +1,23 @@
 # CompatLab
 
-Check whether the exact npm package version in your lockfile has been observed loading on Node.js, Bun or Deno. [Search packages on compatlab.me](https://compatlab.me/) and open a report to see the tested runtime versions, import paths and results. You can read and share reports without signing in.
+Will the npm versions in your project load on Node.js, Bun and Deno? Check your lockfile against recorded `import` and `require` results. See failures first, follow links to the evidence and find gaps to test in your app.
 
-For a terminal comparison, build the [local checker](tools/checker/README.md) with `pnpm checker:build` after setup. Run `node tools/checker/dist/compatlab.cjs --runtime bun` from this checkout, or pass the path to another project’s lockfile. The command reads a public catalog and compares locally. It never installs or runs your dependencies.
+Run this in your project directory with **Node.js 22 or newer**.
 
-[Check a whole project](https://compatlab.me/scan) by choosing package.json, package-lock.json, pnpm-lock.yaml (lockfile v6 or v9), bun.lock (text) or yarn.lock (Classic or modern), or by pasting its contents. [Try the example](https://compatlab.me/scan#example) without a file. The comparison runs in your browser against public report summaries. The file and unmatched package names stay local. Select a runtime and switch between root import and require, or start with [Bun](https://compatlab.me/bun-compatibility-checker) or [Deno](https://compatlab.me/deno-compatibility-checker) selected. Versions without a report can match a result from another package that installed them, and the row names that package. For a package.json range, the highest matching version in the catalog appears as a separate reference. Only exact versions count as matches. Bun and Yarn comparisons include all locked versions, including development dependencies. The comparison runs no packages.
+```sh
+npx compatlab
+```
+
+Planning a migration? Filter by runtime or check CommonJS loading.
+
+```sh
+npx compatlab --runtime bun
+npx compatlab --runtime deno --mode require
+```
+
+The [npm CLI](https://www.npmjs.com/package/compatlab) fetches one public catalog. Your file and dependency names stay local. The checker never installs or runs your project dependencies. It reads npm, pnpm, text Bun and Yarn lockfiles, with `package.json` as a fallback. A range can suggest a version to investigate. Only exact versions count as matches.
+
+[Try the browser checker](https://compatlab.me/scan) · [See example results](https://compatlab.me/scan#example) · [CLI options and limits](tools/checker/README.md) · [Look up one package](https://compatlab.me/)
 
 ## Try a report
 
@@ -32,9 +45,13 @@ Using a package while moving to Bun or Deno? Share the exact version, import pat
 
 ## How it works
 
-The local engine resolves and prepares public npm artifacts with scripts disabled, seals their dependency tree, and probes them across pinned Node, Bun, and Deno runtimes. The CLI supports bounded checks and explicit snapshot reuse or lock-based rebuilds. The worker includes host ownership, capacity reservations, recovery and hostile-code qualification. The PostgreSQL catalog and private control service provide transactional admission, durable leases, authenticated result ingestion and snapshot-local dispatch. The anonymous website supports discovery, explicit scan requests, durable progress, report matrices, evidence and reproduction downloads. SSH operator controls, deployment packaging, encrypted off-host backups, retention and release-qualification gates are included; public admission defaults to disabled. See the [operations runbook](docs/operations.md) and [qualification record](docs/qualification.md). See [website setup](docs/website.md), [reports](docs/reports.md), [orchestration](docs/orchestration.md), [catalog and admission](docs/catalog.md), [worker lifecycle](docs/worker-lifecycle.md), [local execution](docs/probe-execution.md), [preparation](docs/preparation.md), and [runtime profiles](docs/runtime-profiles.md) for limits and prerequisites.
+The local engine resolves and prepares public npm artifacts with scripts disabled, seals their dependency tree, and probes them across pinned Node, Bun, and Deno runtimes. The engine CLI supports bounded checks and explicit snapshot reuse or lock-based rebuilds. The worker includes host ownership, capacity reservations, recovery and hostile-code qualification. The PostgreSQL catalog and private control service provide transactional admission, durable leases, authenticated result ingestion and snapshot-local dispatch. The anonymous website supports discovery, explicit scan requests, durable progress, report matrices, evidence and reproduction downloads. SSH operator controls, deployment packaging, encrypted off-host backups, retention and release-qualification gates are included; public admission defaults to disabled. See the [operations runbook](docs/operations.md) and [qualification record](docs/qualification.md). See [website setup](docs/website.md), [reports](docs/reports.md), [orchestration](docs/orchestration.md), [catalog and admission](docs/catalog.md), [worker lifecycle](docs/worker-lifecycle.md), [local execution](docs/probe-execution.md), [preparation](docs/preparation.md), and [runtime profiles](docs/runtime-profiles.md) for limits and prerequisites.
 
 ## Development
+
+To build the project checker from source, install the workspace dependencies below, run `pnpm checker:build`, then try `node tools/checker/dist/compatlab.cjs --runtime bun`. The private root package is named `@compatlab/workspace` so `npx compatlab` also works in this checkout.
+
+The separate `pnpm cli` commands below operate the test engine. Only the engine needs the qualified Linux execution environment for running new checks.
 
 [Named assertions and CI artifacts](docs/assertions-and-ci.md) extend the maintainer workflow. Assertions use commit-pinned offline fixtures and separate behavioral evidence. The Linux/runsc CLI can check a pre-publication archive with a distinct source identity and caller-supplied provenance.
 
@@ -72,6 +89,7 @@ The smoke test builds a digest-pinned fixture image and checks ESM/CommonJS comp
 
 | Path | Implemented responsibility |
 |---|---|
+| `tools/checker` | Published `npx compatlab` project checker and local catalog matching |
 | `apps/cli` | Prerequisites, checks, CI archives, reproduction, SSH administration and backup encryption |
 | `apps/web` | Anonymous discovery, scan requests, durable progress and report pages |
 | `packages/engine` | Registry resolution, analysis, planning and bounded probe orchestration |

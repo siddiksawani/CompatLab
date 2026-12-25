@@ -1294,6 +1294,37 @@ summary {
   border-radius: 6px;
   resize: vertical;
 }
+.project-command {
+  max-width: 36rem;
+  margin: 16px 0 20px;
+}
+.project-command-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  background: var(--ink);
+  color: #d5f3de;
+  border-radius: 8px;
+}
+.project-command-line code {
+  font-size: 0.94rem;
+  user-select: all;
+}
+.project-command-line .copy {
+  margin-left: auto;
+}
+.project-command-line .fine {
+  color: white;
+}
+.project-command-line .copy button {
+  font-size: 0.85rem;
+  padding: 8px 10px;
+}
+.project-command > .fine {
+  margin: 6px 0 0;
+}
 .scan-input {
   padding: clamp(16px, 3vw, 28px);
   background: white;

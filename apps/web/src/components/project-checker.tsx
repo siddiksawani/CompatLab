@@ -1,6 +1,7 @@
 import { reportControlError } from "@compatlab/catalog/web";
 import { projectCatalog } from "../server/project-catalog";
 import { packageEvidencePath } from "./labels";
+import { ProjectCommand } from "./project-command";
 import { ProjectScanner } from "./project-scanner";
 
 export async function ProjectChecker({ target }: { target?: "Bun" | "Deno" }) {
@@ -11,6 +12,7 @@ export async function ProjectChecker({ target }: { target?: "Bun" | "Deno" }) {
   const reports = catalog?.reports ?? [];
   return (
     <>
+      <ProjectCommand target={target} />
       {catalog && reports.length ? (
         <ProjectScanner catalog={catalog} target={target} />
       ) : (

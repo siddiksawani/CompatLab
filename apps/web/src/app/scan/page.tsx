@@ -6,7 +6,7 @@ import { pageMetadata } from "../../server/metadata";
 
 export const metadata = pageMetadata(
   "npm compatibility checker for Node.js, Bun and Deno",
-  "Check npm, pnpm, Bun and Yarn lockfiles against exact-version import and require results. Paste text, choose a file or try an example. No upload required.",
+  "Run npx compatlab or check an npm, pnpm, Bun or Yarn lockfile in your browser. Compare Node.js, Bun and Deno loading results without uploading your file.",
   "/scan",
 );
 
@@ -21,10 +21,22 @@ export default function ScanPage() {
       />
       <h1>Check your npm dependencies</h1>
       <p className="lede">
-        See which dependencies load on Node.js, Bun and Deno. Choose a file or paste its contents.
-        Your file or pasted text stays in this tab.
+        Compare your dependencies with recorded Node.js, Bun and Deno loading results. Run the
+        command in your terminal or choose a file below. Both keep your file local.
       </p>
       <ProjectChecker />
+      <h2 id="terminal">Check a single runtime in the terminal</h2>
+      <p>
+        Run <code>npx compatlab --runtime bun</code> from your project directory. Replace{" "}
+        <code>bun</code> with <code>deno</code> or <code>node</code> to change runtimes. Add{" "}
+        <code>--mode require</code> for CommonJS or <code>--json</code> for every row.
+      </p>
+      <p>
+        The CLI looks for a lockfile first and falls back to <code>package.json</code>. If your
+        project has several lockfiles, name one explicitly, for example{" "}
+        <code>npx compatlab pnpm-lock.yaml --runtime deno</code>. The checker downloads the public
+        catalog without installing or running your dependencies.
+      </p>
       <h2>How to use the results</h2>
       <p>
         Use text <code>bun.lock</code> or <code>yarn.lock</code> (Classic or modern Yarn) to compare

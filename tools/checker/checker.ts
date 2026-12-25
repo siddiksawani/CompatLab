@@ -12,7 +12,13 @@ import { version } from "./manifest.json";
 
 const usage = `compatlab [file] [--runtime node|bun|deno] [--mode import|require] [--no-dev] [--json]
 Compare a local lockfile or package.json with public loading evidence.
-Defaults to all profiles and root import. No project uploads or code execution.`;
+Defaults to all profiles and root import. No project uploads or dependency execution.
+
+  npx compatlab
+  npx compatlab --runtime bun
+  npx compatlab pnpm-lock.yaml --runtime deno --mode require --json
+
+Read the evidence and limits at https://compatlab.me/scan`;
 const endpoint = "https://compatlab.me/api/v1/project-catalog";
 const locks = ["package-lock.json", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "yarn.lock"];
 
