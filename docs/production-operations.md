@@ -376,8 +376,12 @@ blocked or failed targets through coverage-status. The watch never retries termi
 
 ### Ranked exact versions
 
-After the latest-tag check, the same service can enqueue up to three additional exact versions
-once per UTC day. A separate audit event for `operator:coverage-ranking` makes retries and
+After the latest-tag check, the same service can enqueue up to 12 additional exact versions
+once per UTC day. This is a selection budget. The worker still admits at most one coverage
+scan at a time and ten per hour across all coverage sources. The ranking step counts pending
+and submitted targets across all matrices before fetching demand and again before enqueueing.
+It fills only the space below 24 outstanding targets, leaving the separate 200-target hard
+limit for the latest-tag watch and operator imports. A separate audit event for `operator:coverage-ranking` makes retries and
 concurrent invocations idempotent. With the deployed grants the database records the operator
 role as the actor and the scheduler identity in `details.claimedActor`.
 The daily cap applies across matrices. The watch checks
@@ -390,7 +394,10 @@ npm lockfiles by repository and SHA-256. These are the discovery files from the 
 comparison. The other 11 projects were held out. Update `coverage-pins.ts` in a reviewed PR
 when refreshing the sample. Count each exact npm name/version once per file, exclude alternate
 sources, and keep missing versions seen in at least three projects for reviewed package names.
-The initial pool contains 71 versions across 30 names. For each pin, follow dependencies
+The December 25 expansion adds 96 pins to the initial 71, for 167 exact versions across
+74 names. These additional pins had npm metadata with matching identity, SHA-512 integrity,
+no deprecation marker, no OS or CPU restriction and no install hooks when reviewed. A pin
+already covered by the active matrix or queued by an operator is skipped. For each pin, follow dependencies
 through integrity-bearing top-level node_modules entries. Record missing non-@types children
 seen in two or more trees for that pin, capped at 32 by frequency. Hoisting, version conflicts,
 platform choices and registry drift make these estimates. They never become evidence or

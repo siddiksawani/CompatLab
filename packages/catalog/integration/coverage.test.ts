@@ -328,15 +328,47 @@ it("admits a single daily ranked batch without replacing queued or blocked work"
     actor,
   );
   const results = await Promise.all([run(), run()]);
-  expect(results.map((r) => r.added).sort()).toEqual([0, 3]);
+  expect(results.map((r) => r.added).sort()).toEqual([0, 12]);
   const selected = results.flatMap((r) => r.selected);
-  expect(new Set(selected.map((r) => r.name)).size).toBe(3);
+  expect(new Set(selected.map((r) => r.name)).size).toBe(12);
   expect(selected.some((r) => ["graceful-fs", "dunder-proto"].includes(r.name))).toBe(false);
   expect(results.flatMap((r) => r.failed)).toContain("glob");
-  expect((await coverageStatus(catalog.db)).targets).toHaveLength(4);
+  expect((await coverageStatus(catalog.db)).targets).toHaveLength(13);
   expect(await countScans()).toBe(0);
   read.mockClear();
   expect((await run()).added).toBe(0);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("reduces the ranked batch to fit the outstanding queue even if work arrives during ranking", async () => {
+  await setCoveragePaused(catalog.db, false, actor);
+  const existing = Array.from({ length: 22 }, (_, i) => ({
+    name: `reviewed-${i}`,
+    version: "1.0.0",
+  }));
+  const result = await prioritizeCoverage(catalog.db, matrixId, async (name) => {
+    if (name === "graceful-fs") await addCoverageTargets(catalog.db, matrixId, existing, actor);
+    return new Map();
+  });
+  expect(result.added).toBe(2);
+  expect((await coverageStatus(catalog.db)).targets).toHaveLength(24);
+  expect(await countScans()).toBe(0);
+});
+
+it("does not fetch demand when pending and submitted targets fill the ranking budget", async () => {
+  await setCoveragePaused(catalog.db, false, actor);
+  const existing = Array.from({ length: 24 }, (_, i) => ({
+    name: `reviewed-${i}`,
+    version: "1.0.0",
+  }));
+  await addCoverageTargets(catalog.db, matrixId, existing, actor);
+  await advanceCoverage(catalog.db, registry);
+  expect((await coverageStatus(catalog.db)).totals).toContainEqual({
+    state: "submitted",
+    count: 1,
+  });
+  const read = vi.fn(async () => new Map<string, number>());
+  expect((await prioritizeCoverage(catalog.db, matrixId, read)).added).toBe(0);
   expect(read).not.toHaveBeenCalled();
 });
 

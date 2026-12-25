@@ -11,10 +11,18 @@ it("limits reviewed inputs to distinct public exact pins", () => {
     expect(n).toBeGreaterThanOrEqual(3);
     expect(n).toBeLessThanOrEqual(64);
     expect(new Set(children).size).toBe(children.length);
+    expect(children.length).toBeLessThanOrEqual(32);
+    expect(children).not.toContain(`${name}@${version}`);
+    for (const child of children) {
+      const separator = child.lastIndexOf("@");
+      expect(separator).toBeGreaterThan(0);
+      assertPackageName(child.slice(0, separator));
+      expect(isExactVersion(child.slice(separator + 1))).toBe(true);
+    }
     seen.add(`${name}@${version}`);
   }
   expect(seen.size).toBe(reviewedPins.length);
-  expect(new Set(reviewedPins.map((p) => p[0])).size).toBeLessThanOrEqual(30);
+  expect(new Set(reviewedPins.map((p) => p[0])).size).toBeLessThanOrEqual(80);
 });
 
 it("scores exact demand, freshness and remaining tree gains once per batch", () => {
