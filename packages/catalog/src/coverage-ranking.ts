@@ -7,6 +7,8 @@ const responseSchema = z.object({
   downloads: z.record(z.string(), z.int().nonnegative()),
 });
 export type Counts = Map<string, number>;
+class DemandRateLimit extends Error {}
+
 export async function weeklyDownloads(name: string, request = fetch) {
   const response = await request(
     `https://api.npmjs.org/versions/${encodeURIComponent(name)}/last-week`,
@@ -15,6 +17,10 @@ export async function weeklyDownloads(name: string, request = fetch) {
       redirect: "error",
     },
   );
+  if (response.status === 429) {
+    await response.body?.cancel().catch(() => {});
+    throw new DemandRateLimit("npm rate limit reached.");
+  }
   if (!response.ok || !response.body) throw new Error("Download counts unavailable.");
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -35,19 +41,25 @@ export async function readDemand(
   const names = [...new Set(reviewedPins.map(([name]) => name))];
   const counts: Counts = new Map();
   const failures: string[] = [];
+  let rateLimited = false;
   for (let i = 0; i < names.length; i += 4) {
     // Count attempted requests, including failures. Keep the pause outside catalog transactions.
-    if (i > 0 && i % 40 === 0) await wait(65_000);
+    if (i > 0) await wait(32_000);
     await Promise.all(
       names.slice(i, i + 4).map(async (name) => {
         try {
           const versions = await read(name);
           for (const [version, n] of versions) counts.set(`${name}@${version}`, n);
-        } catch {
+        } catch (error) {
+          if (error instanceof DemandRateLimit) rateLimited = true;
           failures.push(name);
         }
       }),
     );
+    if (rateLimited) {
+      failures.push(...names.slice(i + 4));
+      break;
+    }
   }
   return { counts, failures: failures.sort() };
 }

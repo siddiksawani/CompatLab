@@ -82,14 +82,32 @@ it("paces all reviewed names across windows even after a failed request", async 
       return new Map([["1.2.3", 42]]);
     },
     async (ms) => {
-      expect(ms).toBe(65_000);
-      expect(windows.at(-1)).toHaveLength(40);
+      expect(ms).toBe(32_000);
+      expect(windows.at(-1)).toHaveLength(4);
       windows.push([]);
     },
   );
   expect(windows.flat()).toEqual(names);
-  expect(windows).toHaveLength(Math.ceil(names.length / 40));
+  expect(windows).toHaveLength(Math.ceil(names.length / 4));
   expect(failures).toEqual([names[0]]);
   expect(counts.size).toBe(names.length - 1);
   expect(counts.get(`${names.at(-1)}@1.2.3`)).toBe(42);
+});
+
+it("finishes in-flight requests and stops the watch's demand reads on HTTP 429", async () => {
+  const names = [...new Set(reviewedPins.map(([name]) => name))];
+  const wait = vi.fn(async () => {});
+  const requested: string[] = [];
+  const { counts, failures } = await readDemand(async (name) => {
+    requested.push(name);
+    return weeklyDownloads(name, async () =>
+      name === names[1]
+        ? new Response("slow down", { status: 429 })
+        : Response.json({ package: name, downloads: { "1.0.0": 100 } }),
+    );
+  }, wait);
+  expect(requested).toEqual(names.slice(0, 4));
+  expect(wait).not.toHaveBeenCalled();
+  expect(counts.size).toBe(3);
+  expect(failures).toEqual([names[1], ...names.slice(4)].sort());
 });
