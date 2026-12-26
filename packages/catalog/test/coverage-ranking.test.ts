@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { reviewedPins } from "../src/coverage-pins.js";
 import {
   type CoverageSignals,
+  demandShortlist,
   rankCoverage,
   readDemand,
   weeklyDownloads,
@@ -27,7 +28,27 @@ it("limits reviewed inputs to distinct public exact pins", () => {
     seen.add(`${name}@${version}`);
   }
   expect(seen.size).toBe(reviewedPins.length);
-  expect(new Set(reviewedPins.map((p) => p[0])).size).toBeLessThanOrEqual(80);
+});
+
+const gaps = {
+  current: new Set<string>(),
+  earlier: new Set<string>(),
+  excluded: new Set<string>(),
+};
+it("budgets demand reads by uncovered names, replacing covered and excluded candidates", () => {
+  const names = demandShortlist(gaps);
+  expect(names).toHaveLength(72);
+  expect(new Set(names).size).toBe(72);
+  const current = new Set(
+    reviewedPins.filter(([n]) => names.includes(n)).map(([n, v]) => `${n}@${v}`),
+  );
+  const next = demandShortlist({ ...gaps, current });
+  expect(next).toHaveLength(72);
+  expect(next.some((n) => names.includes(n))).toBe(false);
+  expect(demandShortlist({ ...gaps, excluded: current })).toEqual(next);
+  expect(
+    demandShortlist({ ...gaps, current: new Set(reviewedPins.map(([n, v]) => `${n}@${v}`)) }),
+  ).toEqual([]);
 });
 
 it("scores exact demand, freshness and remaining tree gains once per batch", () => {
@@ -72,10 +93,11 @@ it("uses the exact weekly npm endpoint and validates package identity, sizes and
   }
 });
 
-it("paces all reviewed names across windows even after a failed request", async () => {
-  const names = [...new Set(reviewedPins.map(([name]) => name))];
+it("paces shortlisted names across windows even after a failed request", async () => {
+  const names = demandShortlist(gaps);
   const windows: string[][] = [[]];
   const { counts, failures } = await readDemand(
+    names,
     async (name) => {
       windows.at(-1)?.push(name);
       if (name === names[0]) throw new Error("offline");
@@ -95,17 +117,21 @@ it("paces all reviewed names across windows even after a failed request", async 
 });
 
 it("finishes in-flight requests and stops the watch's demand reads on HTTP 429", async () => {
-  const names = [...new Set(reviewedPins.map(([name]) => name))];
+  const names = demandShortlist(gaps);
   const wait = vi.fn(async () => {});
   const requested: string[] = [];
-  const { counts, failures } = await readDemand(async (name) => {
-    requested.push(name);
-    return weeklyDownloads(name, async () =>
-      name === names[1]
-        ? new Response("slow down", { status: 429 })
-        : Response.json({ package: name, downloads: { "1.0.0": 100 } }),
-    );
-  }, wait);
+  const { counts, failures } = await readDemand(
+    names,
+    async (name) => {
+      requested.push(name);
+      return weeklyDownloads(name, async () =>
+        name === names[1]
+          ? new Response("slow down", { status: 429 })
+          : Response.json({ package: name, downloads: { "1.0.0": 100 } }),
+      );
+    },
+    wait,
+  );
   expect(requested).toEqual(names.slice(0, 4));
   expect(wait).not.toHaveBeenCalled();
   expect(counts.size).toBe(3);

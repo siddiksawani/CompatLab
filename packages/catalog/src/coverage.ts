@@ -11,7 +11,13 @@ import { z } from "zod";
 import { admitScanInTransaction } from "./admission.js";
 import { workerAdmissionAvailable } from "./availability.js";
 import { reviewedPins } from "./coverage-pins.js";
-import { type Counts, rankCoverage, readDemand, weeklyDownloads } from "./coverage-ranking.js";
+import {
+  type Counts,
+  demandShortlist,
+  rankCoverage,
+  readDemand,
+  weeklyDownloads,
+} from "./coverage-ranking.js";
 import { type CatalogDatabase, type CatalogTransaction, catalogTransaction } from "./database.js";
 import { discoverProjectCatalog, projectSelectionRevision } from "./reports/discovery.js";
 import { auditEvents } from "./schema.js";
@@ -138,7 +144,6 @@ export async function watchReleases(
 }
 
 const rankActor = "operator:coverage-ranking";
-const dailyRankLimit = 12;
 // Leave room for the latest-tag watch and operator imports when the worker falls behind.
 const rankedBacklogLimit = 24;
 
@@ -154,46 +159,12 @@ async function rankCapacity(tx: CatalogTransaction, matrixId: string) {
    ))
    AND created_at>=date_trunc('day',now(),'UTC')
  )`);
-  return Math.max(0, Math.min(dailyRankLimit, available.rows[0]?.capacity ?? 0));
+  return Math.max(0, available.rows[0]?.capacity ?? 0);
 }
 
-export async function prioritizeCoverage(
-  db: CatalogDatabase,
-  rawMatrixId: string,
-  read: (name: string) => Promise<Counts> = weeklyDownloads,
-  wait?: (ms: number) => Promise<void>,
-) {
-  const matrixId = uuidSchema.parse(rawMatrixId);
-  const empty = { added: 0, selected: [], failed: [] };
-  if (!(await catalogTransaction(db, (tx) => rankCapacity(tx, matrixId)))) return empty;
-  const { counts, failures: failed } = await readDemand(read, wait);
-  // Read large payloads without holding the shared admission lock.
-  const { revision, project } = await db.transaction(
-    async (tx) => ({
-      revision: await projectSelectionRevision(tx, matrixId),
-      project: await discoverProjectCatalog(tx, matrixId),
-    }),
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
-  if (project.limited) return { ...empty, failed };
-  const current = new Set<string>();
-  const earlier = new Set<string>();
-  const currentParents = new Set<string>();
-  for (const { report, matchesCurrentMatrix } of project.entries) {
-    if (matchesCurrentMatrix) currentParents.add(report.id);
-    (matchesCurrentMatrix ? current : earlier).add(
-      `${report.artifact.name}@${report.artifact.version}`,
-    );
-  }
-  for (const { reportId, name, version } of project.dependencies) {
-    (currentParents.has(reportId) ? current : earlier).add(`${name}@${version}`);
-  }
-  return catalogTransaction(db, async (tx) => {
-    const capacity = await rankCapacity(tx, matrixId);
-    if (!capacity || revision !== (await projectSelectionRevision(tx, matrixId)))
-      return { ...empty, failed };
-    const pins = reviewedPins.map(([name, version]) => ({ name, version }));
-    const exclusions = await tx.execute<{ key: string }>(sql`
+async function excludedPins(tx: CatalogTransaction, matrixId: string) {
+  const pins = reviewedPins.map(([name, version]) => ({ name, version }));
+  const exclusions = await tx.execute<{ key: string }>(sql`
    SELECT pin.name||'@'||pin.version AS key
    FROM jsonb_to_recordset(${JSON.stringify(pins)}::jsonb) AS pin(name text,version text)
    LEFT JOIN packages p ON p.name=pin.name
@@ -206,8 +177,62 @@ export async function prioritizeCoverage(
      SELECT 1 FROM coverage_targets t WHERE t.package_name=pin.name AND t.version=pin.version
      AND (t.matrix_id=${matrixId} OR t.last_reason='operator_skipped' OR t.state IN ('pending','submitted'))
    )`);
-    const excluded = new Set(exclusions.rows.map((row) => row.key));
-    const selected = rankCoverage({ current, earlier, counts, excluded }, capacity);
+  return new Set(exclusions.rows.map((row) => row.key));
+}
+
+async function coverageSnapshot(db: CatalogDatabase, matrixId: string) {
+  // Read large payloads without holding the shared admission lock.
+  const { revision, project } = await db.transaction(
+    async (tx) => ({
+      revision: await projectSelectionRevision(tx, matrixId),
+      project: await discoverProjectCatalog(tx, matrixId),
+    }),
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+  if (project.limited) return null;
+  const current = new Set<string>();
+  const earlier = new Set<string>();
+  const currentParents = new Set<string>();
+  for (const { report, matchesCurrentMatrix } of project.entries) {
+    if (matchesCurrentMatrix) currentParents.add(report.id);
+    (matchesCurrentMatrix ? current : earlier).add(
+      `${report.artifact.name}@${report.artifact.version}`,
+    );
+  }
+  for (const { reportId, name, version } of project.dependencies) {
+    (currentParents.has(reportId) ? current : earlier).add(`${name}@${version}`);
+  }
+  return { revision, current, earlier };
+}
+
+export async function prioritizeCoverage(
+  db: CatalogDatabase,
+  rawMatrixId: string,
+  read: (name: string) => Promise<Counts> = weeklyDownloads,
+  wait?: (ms: number) => Promise<void>,
+) {
+  const matrixId = uuidSchema.parse(rawMatrixId);
+  const empty = { added: 0, selected: [], failed: [] };
+  const initialExclusions = await catalogTransaction(db, async (tx) =>
+    (await rankCapacity(tx, matrixId)) ? excludedPins(tx, matrixId) : null,
+  );
+  if (!initialExclusions) return empty;
+  const initial = await coverageSnapshot(db, matrixId);
+  if (!initial) return empty;
+  const names = demandShortlist({ ...initial, excluded: initialExclusions });
+  if (!names.length) return empty;
+  const { counts, failures: failed } = await readDemand(names, read, wait);
+  // Ten minutes of paced npm reads can span multiple new public reports.
+  const fresh = await coverageSnapshot(db, matrixId);
+  if (!fresh) return { ...empty, failed };
+  const { revision, current, earlier } = fresh;
+  return catalogTransaction(db, async (tx) => {
+    const capacity = await rankCapacity(tx, matrixId);
+    if (!capacity || revision !== (await projectSelectionRevision(tx, matrixId)))
+      return { ...empty, failed };
+    const excluded = await excludedPins(tx, matrixId);
+    const shortlist = reviewedPins.filter(([name]) => names.includes(name));
+    const selected = rankCoverage({ current, earlier, counts, excluded }, capacity, shortlist);
     if (!selected.length) return { ...empty, failed };
     const { added } = await enqueue(
       tx,

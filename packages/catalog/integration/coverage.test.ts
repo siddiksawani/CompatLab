@@ -312,8 +312,8 @@ it("rechecks operator pause after monitoring metadata without holding the catalo
 });
 
 it("admits a single daily ranked batch without replacing queued or blocked work", async () => {
-  const read = vi.fn(async (name: string) => {
-    if (name === "glob") throw new Error("counts unavailable");
+  const read = vi.fn(async (_name: string) => {
+    if (read.mock.calls.length === 1) throw new Error("counts unavailable");
     return new Map([["4.2.11", 100000000]]);
   });
   const run = () => prioritizeCoverage(catalog.db, matrixId, read, async () => {});
@@ -328,12 +328,14 @@ it("admits a single daily ranked batch without replacing queued or blocked work"
     actor,
   );
   const results = await Promise.all([run(), run()]);
-  expect(results.map((r) => r.added).sort()).toEqual([0, 12]);
+  expect(results.map((r) => r.added).sort()).toEqual([0, 23]);
   const selected = results.flatMap((r) => r.selected);
-  expect(new Set(selected.map((r) => r.name)).size).toBe(12);
+  expect(new Set(selected.map((r) => r.name)).size).toBe(23);
   expect(selected.some((r) => ["graceful-fs", "dunder-proto"].includes(r.name))).toBe(false);
-  expect(results.flatMap((r) => r.failed)).toContain("glob");
-  expect((await coverageStatus(catalog.db)).targets).toHaveLength(13);
+  expect(results.flatMap((r) => r.failed)).toEqual([read.mock.calls[0]?.[0]]);
+  expect(read).not.toHaveBeenCalledWith("graceful-fs");
+  expect(read).not.toHaveBeenCalledWith("dunder-proto");
+  expect((await coverageStatus(catalog.db)).targets).toHaveLength(24);
   expect(await countScans()).toBe(0);
   read.mockClear();
   expect((await run()).added).toBe(0);
@@ -346,11 +348,14 @@ it("reduces the ranked batch to fit the outstanding queue even if work arrives d
     name: `reviewed-${i}`,
     version: "1.0.0",
   }));
+  let first = true;
   const result = await prioritizeCoverage(
     catalog.db,
     matrixId,
-    async (name) => {
-      if (name === "graceful-fs") await addCoverageTargets(catalog.db, matrixId, existing, actor);
+    async () => {
+      if (!first) return new Map();
+      first = false;
+      await addCoverageTargets(catalog.db, matrixId, existing, actor);
       return new Map();
     },
     async () => {},
@@ -377,13 +382,34 @@ it("does not fetch demand when pending and submitted targets fill the ranking bu
   expect(read).not.toHaveBeenCalled();
 });
 
-it("respects new operator pauses during download reads", async () => {
+it("drops names blocked during demand reads before enqueueing", async () => {
   await setCoveragePaused(catalog.db, false, actor);
+  const requested = new Set<string>();
   const result = await prioritizeCoverage(
     catalog.db,
     matrixId,
     async (name) => {
-      if (name === "graceful-fs") await setCoveragePaused(catalog.db, true, actor);
+      requested.add(name);
+      await blockSubject(catalog.db, "package", name, actor);
+      return new Map();
+    },
+    async () => {},
+  );
+  expect(requested.size).toBe(72);
+  expect(result.added).toBe(0);
+  expect((await coverageStatus(catalog.db)).targets).toHaveLength(0);
+});
+
+it("respects new operator pauses during download reads", async () => {
+  await setCoveragePaused(catalog.db, false, actor);
+  let first = true;
+  const result = await prioritizeCoverage(
+    catalog.db,
+    matrixId,
+    async () => {
+      if (!first) return new Map();
+      first = false;
+      await setCoveragePaused(catalog.db, true, actor);
       return new Map();
     },
     async () => {},
