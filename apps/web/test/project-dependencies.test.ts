@@ -267,7 +267,9 @@ dependencies:
   foo: {version: 1.2.3}
 packages:
   /foo@1.2.3: {}`;
-  expect(projectDependencies(lock, true)).toEqual([{ name: "foo", spec: "1.2.3", source: "npm" }]);
+  expect(projectDependencies(lock, true)).toEqual([
+    { name: "foo", spec: "1.2.3", source: "npm", direct: true },
+  ]);
   for (const data of [
     lock.replace("6.0", "12.0"),
     `${lock}\nsecret: [`,
@@ -369,4 +371,83 @@ it("validates the compact catalog version and rejects invalid cross references",
     { ...data, dependencies: [["child", "1.0.0", 0, "p"]] },
   ])
     expect(() => parsePublicIndex(bad)).toThrow();
+});
+
+it.each([2, 3])(
+  "uses npm v%i root declarations and preserves directness after deduplication",
+  (lockfileVersion) => {
+    const data = {
+      lockfileVersion,
+      packages: {
+        "": {
+          dependencies: { app: "^1" },
+          optionalDependencies: { "@scope/native": "^2" },
+          devDependencies: { tool: "^1" },
+        },
+        "node_modules/other/node_modules/app": { version: "1.0.0" },
+        "node_modules/app": { version: "1.0.0" },
+        "node_modules/child/node_modules/app": { version: "1.1.0" },
+        "node_modules/@scope/native": { version: "2.0.0" },
+        "node_modules/tool": { version: "1.0.0", dev: true },
+        "node_modules/other": { version: "3.0.0" },
+      },
+    };
+    const rows = compare(data);
+    expect(rows.filter((r) => r.direct).map((r) => [r.name, r.spec])).toEqual([
+      ["app", "1.0.0"],
+      ["@scope/native", "2.0.0"],
+    ]);
+    expect(rows).toHaveLength(5);
+    expect(compare(data, false)).toHaveLength(4);
+  },
+);
+it("uses only the root Bun resolution even for multiple versions of a declared name", () => {
+  const entries = projectDependencies(
+    JSON.stringify({
+      lockfileVersion: 1,
+      workspaces: {
+        "": {
+          dependencies: { app: "^1" },
+          optionalDependencies: { extra: "*" },
+          devDependencies: { tool: "^1" },
+        },
+      },
+      packages: {
+        app: ["app@1.1.0", "", {}],
+        "child/app": ["app@1.0.0", "", {}],
+        extra: ["extra@2.0.0", "", {}],
+        tool: ["tool@1.0.0", "", {}],
+      },
+    }),
+    true,
+  );
+  expect(entries.filter((r) => r.direct).map((r) => r.spec)).toEqual(["1.1.0", "2.0.0"]);
+});
+it("promotes a dev reference used at runtime in another pnpm workspace", () => {
+  const lock = `lockfileVersion: '9.0'
+importers:
+  .:
+    devDependencies: {a: {version: 1.0.0}}
+  apps/demo:
+    optionalDependencies: {a: {version: 1.0.0}}
+packages:
+  a@1.0.0: {}
+  b@1.0.0: {}
+snapshots:
+  a@1.0.0:
+    dependencies: {b: 1.0.0}
+  b@1.0.0: {}`;
+  for (const dev of [true, false]) {
+    const rows = projectDependencies(lock, dev);
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((r) => r.direct).map((r) => r.name)).toEqual(["a"]);
+  }
+});
+it("never guesses directness from a flat npm v1 or Yarn resolution", () => {
+  expect(
+    compare({ lockfileVersion: 1, dependencies: { a: { version: "1.0.0" } } })[0]?.direct,
+  ).toBeUndefined();
+  expect(
+    projectDependencies('# yarn lockfile v1\na@^1:\n  version "1.0.0"', true)[0]?.direct,
+  ).toBeUndefined();
 });

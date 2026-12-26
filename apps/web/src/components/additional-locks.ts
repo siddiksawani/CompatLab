@@ -1,7 +1,7 @@
 import { type ParseError, parse } from "jsonc-parser";
 import { parseDocument } from "yaml";
 
-type Emit = (name: string, version: string, external: boolean) => void;
+type Emit = (name: string, version: string, external: boolean, direct?: boolean) => void;
 
 export function wholeLock(text: string) {
   if (/^# yarn lockfile v1\s*$/m.test(text)) return "Yarn Classic";
@@ -32,6 +32,11 @@ function bun(text: string, emit: Emit) {
   const input = mapping(parse(text, errors, { allowTrailingComma: true }));
   if (errors.length || ![0, 1].includes(Number(input.lockfileVersion)))
     throw new Error("Invalid bun.lock.");
+  const root = mapping(mapping(input.workspaces)[""] ?? {});
+  const declared = new Set([
+    ...Object.keys(mapping(root.dependencies ?? {})),
+    ...Object.keys(mapping(root.optionalDependencies ?? {})),
+  ]);
   for (const [path, row] of Object.entries(mapping(input.packages))) {
     if (!Array.isArray(row) || typeof row[0] !== "string")
       throw new Error("Invalid bun.lock package.");
@@ -46,7 +51,7 @@ function bun(text: string, emit: Emit) {
         registry !== "https://registry.npmjs.org") ||
       !/^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?$/.test(version) ||
       Object.hasOwn(mapping(input.patchedDependencies ?? {}), id);
-    emit(name, version, external);
+    emit(name, version, external, path === name && declared.has(name));
   }
 }
 

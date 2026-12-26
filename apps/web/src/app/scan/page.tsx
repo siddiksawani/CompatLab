@@ -39,6 +39,17 @@ export default function ScanPage() {
       </p>
       <h2>How to use the results</h2>
       <p>
+        Start with the direct dependencies your app declares. The browser lists them first in both
+        matches and gaps. Select “Show only direct dependencies” to focus on those entries. This
+        includes optional dependencies and leaves out dev-only declarations. The totals at the top
+        still cover the whole comparison.
+      </p>
+      <p>
+        Direct labels use the manifest, the root of an npm v2/v3 or Bun lockfile, or the importers
+        in a pnpm workspace. For Yarn and npm v1, use package.json to see direct declarations
+        separately. A top-level lockfile entry alone can be a transitive dependency.
+      </p>
+      <p>
         Use text <code>bun.lock</code> or <code>yarn.lock</code> (Classic or modern Yarn) to compare
         the whole lockfile, including development packages. The checker does not read binary
         bun.lockb files. A lockfile can include optional packages that are absent from your
