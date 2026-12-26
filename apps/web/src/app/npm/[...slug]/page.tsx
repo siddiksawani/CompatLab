@@ -121,8 +121,9 @@ export default async function PackageEvidencePage(props: Props) {
         <aside className="notice warning">
           <h2>Missing optional peers</h2>
           <p>
-            Some checks could not load without optional peers absent from the snapshot. Their
-            compatibility is inconclusive; installing a peer needs a separate test.
+            Installation can succeed while an import or require still needs one of these peers. The
+            affected checks are inconclusive. Find your entry in the report and repeat its load with
+            and without the peer before testing the feature.
           </p>
           <ul>
             {summary.missingOptionalPeers.map((peer) => (

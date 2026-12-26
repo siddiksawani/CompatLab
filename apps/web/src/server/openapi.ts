@@ -6,7 +6,7 @@ import {
   searchResponseSchema,
 } from "@compatlab/contracts";
 import { z } from "zod";
-import { publicIndexSchema } from "../components/public-index";
+import { peerHeader, publicIndexSchema } from "../components/public-index";
 
 const error = (description: string) => ({
   description,
@@ -66,6 +66,16 @@ export function publicOpenApi(origin: string) {
       "/api/v1/project-catalog": {
         get: {
           operationId: "getProjectCatalog",
+          parameters: [
+            {
+              in: "header",
+              name: peerHeader,
+              required: false,
+              schema: { type: "string", enum: ["1"] },
+              description:
+                "Include optional peers identified during inconclusive root loads. Each peers tuple holds the zero-based report index, character offset in that report’s results, peer name and declared range. Never apply it to a dependency row.",
+            },
+          ],
           summary: "Download public root loading evidence for local comparisons",
           responses: {
             ...responses("ProjectCatalog"),

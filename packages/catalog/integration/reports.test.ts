@@ -186,6 +186,10 @@ describe("immutable report classification", () => {
     const { report } = await aggregate(scan.scanId);
     expect(report).toMatchObject({ outcome: "inconclusive", coverageComplete: true });
     const subpaths = report.cells.filter((cell) => cell.group === "subpaths");
+    const project = await discoverProjectCatalog(catalog.db, selection.matrixId);
+    expect(project.entries[0]?.report.cells.map((cell) => cell.optionalPeer)).toEqual(
+      Array(8).fill(null),
+    );
     expect(subpaths).toHaveLength(8);
     for (const cell of subpaths) {
       expect(cell).toMatchObject({
@@ -538,7 +542,13 @@ describe("immutable report classification", () => {
     expect(project.entries[0]?.report.cells).toEqual(
       currentReport.cells
         .filter((c) => c.group === "root")
-        .map(({ profileId, group, mode, outcome }) => ({ profileId, group, mode, outcome })),
+        .map(({ profileId, group, mode, outcome }) => ({
+          profileId,
+          group,
+          mode,
+          outcome,
+          optionalPeer: null,
+        })),
     );
     await invalidateReport(catalog.db, currentReport.id, actor);
     expect((await discoverProjectCatalog(catalog.db, nextMatrix)).entries[0]).toMatchObject({

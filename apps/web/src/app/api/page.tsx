@@ -38,6 +38,12 @@ export default function ApiGuide() {
         previous ETag as If-None-Match to revalidate. The checker uses the same selection. No file
         or package list is required.
       </p>
+      <p>
+        Send <code>X-CompatLab-Peer-Context: 1</code> to include missing optional peers identified
+        during root loads. Each <code>peers</code> tuple contains the report index, character offset
+        in its <code>results</code> string (both zero-based), peer name and declared range. These
+        apply only to that report and loading method. Revalidate each variant with its own ETag.
+      </p>
       <ol>
         <li>
           Search with <code>GET /api/v1/search?q=express</code>.

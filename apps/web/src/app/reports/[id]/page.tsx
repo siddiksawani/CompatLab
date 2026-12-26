@@ -69,6 +69,19 @@ export default async function ReportPage({
       `${image.kind === "node" ? "Node.js" : image.kind === "bun" ? "Bun" : "Deno"} ${image.version}`,
     ]),
   );
+  const peers = new Map<string, { name: string; range: string; examples: Map<string, string> }>();
+  for (const cell of report.cells) {
+    for (const entry of cell.entries) {
+      const peer = entry.failure?.optionalPeer;
+      if (!peer) continue;
+      const key = JSON.stringify([peer.name, peer.range]);
+      const detail = peers.get(key) ?? { ...peer, examples: new Map<string, string>() };
+      const label = `${runtimeLabels.get(cell.profileId) ?? cell.profileId} · ${cell.mode === "esm" ? "import" : "require"} ${displayIdentifier(entry.specifier)}`;
+      if (!detail.examples.has(label))
+        detail.examples.set(label, entryPath(report.id, cell, entry.index));
+      peers.set(key, detail);
+    }
+  }
   const staticJson = JSON.stringify(report.preparation.staticObservations, null, 2);
   return (
     <section className="page report">
@@ -189,16 +202,41 @@ export default async function ReportPage({
       </div>
       {report.cells.some((cell) => (cell.coverage.prerequisiteLimited ?? 0) > 0) && (
         <aside className="notice warning" aria-label="Optional peer requirements">
-          <strong>Some checks need optional peer dependencies</strong>
+          <strong>Why an optional peer stopped a load</strong>
           <p>
-            The affected entries could not load because an optional peer was absent from this
-            snapshot. Those compatibility results are inconclusive. The failed loading observations
-            remain in the evidence; other unexplained failures remain separate.
+            The package could install without the peer, but these entries tried to load it. The peer
+            was missing in our test install. Runtime compatibility for those entries is
+            inconclusive.
           </p>
+          <ul>
+            {Array.from(peers)
+              .slice(0, 16)
+              .map(([key, { name, range, examples }]) => (
+                <li key={key}>
+                  <strong>
+                    <code>{name}</code> · declared range <code>{range}</code>
+                  </strong>
+                  <ul>
+                    {Array.from(examples)
+                      .slice(0, 8)
+                      .map(([label, href]) => (
+                        <li key={href}>
+                          <a href={href}>{label}</a>
+                        </li>
+                      ))}
+                  </ul>
+                  {examples.size > 8 && (
+                    <span>{examples.size - 8} more affected loads in the details below.</span>
+                  )}
+                </li>
+              ))}
+          </ul>
+          {peers.size > 16 && <p>Showing 16 peers. See the entries below for the rest.</p>}
           <p>
-            Optional peers are not installed automatically. Install the declared peer when using the
-            affected feature in your application, then test that feature. This report does not
-            establish whether adding it makes the feature work.
+            If you use an affected entry, check whether the package can resolve the peer in your
+            app. In a disposable project, repeat that load with and without a version in the
+            declared range. Keep the runtime and package versions fixed, then test the feature.
+            Other failures may have different causes.
           </p>
         </aside>
       )}

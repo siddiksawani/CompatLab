@@ -22,6 +22,10 @@ The output lists observed failures first and links to the reports. An exact matc
 
 The terminal prioritizes declared runtime and optional entries before other matches and gaps. Dev-only entries stay in the overall comparison unless filtered. JSON adds a direct summary and marks identified rows with `direct: true`. The checker uses package.json, npm v2/v3 and Bun root declarations, or all pnpm importers. Yarn and npm v1 comparisons keep whole-file results without inferring direct dependencies from package placement.
 
+## Missing optional peers
+
+A package may install without a peer and still need it for a particular import or require. When a root load identified one, the checker names the runtime and declared range in the row (`peerNotes` in JSON). A name in your file does not prove it resolves from that package. Compare the affected load with and without the peer, then exercise the feature. A separate failed load may have a different cause.
+
 ## Privacy and limits
 
 The checker reads one local file and fetches the same public [catalog](https://compatlab.me/api/v1/project-catalog) for every project. It sends no file contents or package identifiers, starts no remote scans, installs no project dependencies and runs no project code. Your package manager downloads the checker itself. Terminal output and JSON can contain private dependency names. Keep them out of public CI logs.

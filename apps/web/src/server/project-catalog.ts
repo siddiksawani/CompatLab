@@ -33,7 +33,18 @@ async function loadCatalog(): Promise<ProjectCatalog> {
       runtimes.set(key, index);
     }
     const observed = report.observedAt && report.preparation.outcome === "pass";
-    positions.set(report.id, catalog.reports.length);
+    const position = catalog.reports.length;
+    positions.set(report.id, position);
+    if (observed) {
+      for (const cell of report.cells) {
+        if (cell.outcome !== "inconclusive" || !cell.optionalPeer) continue;
+        const profile = labels.findIndex((label) => label.profileId === cell.profileId);
+        if (profile < 0) continue;
+        const slot = profile * 2 + (cell.mode === "esm" ? 0 : 1);
+        catalog.peers ??= [];
+        catalog.peers.push([position, slot, cell.optionalPeer.name, cell.optionalPeer.range]);
+      }
+    }
     catalog.reports.push({
       ...report.artifact,
       id: report.id,
