@@ -75,6 +75,16 @@ Audit entries cannot be edited or deleted within 180 days, including by routine 
 
 The recovery targets are RPO 24 hours and RTO 4 hours, with no high-availability SLA. A database and a control VPS remain single points of failure. Before launch, configure a separate backup host/account with restricted storage access, a pinned SSH host key, and enough space for seven days of archives. Install the Node toolchain on the control host too; the backup unit uses `/opt/compatlab-node/bin/node`.
 
+Deployment and rollback take the same exclusive `/run/compatlab-backup.lock` as the backup
+services around each Compose `up --wait`, including application startup that can recreate
+PostgreSQL through dependencies. A scheduled capture and a deployment each wait up to
+ten minutes for the lock. On timeout the waiting operation fails instead of proceeding
+unprotected. Check the deployment journal and backup service result, then restart
+`compatlab-backup.service` after PostgreSQL is healthy if capture failed. The upload retry
+timer only handles completed encrypted archives. The deployment releases the lock before
+starting the required pre-migration backup. The new deployment helper applies from the
+release following its installation.
+
 Copy `infra/backup.env.example` to the private configuration directory, set the real target, install `compatlab-backup.service` and `compatlab-backup.timer`, and enable the timer. Run the service once immediately. The script streams a PostgreSQL custom-format dump, encrypts it using AES-256-GCM and a fresh nonce, uploads to a temporary name, verifies SHA-256 remotely, renames and syncs the archive, then audits success. Keys are never uploaded. Partial or failed uploads are not successful backups. Failed transfers retain completed encrypted archives for the hourly retry timer; incomplete plaintext output is removed. The restricted receiver removes incomplete uploads and expires completed archives after seven days on the next connection. Backup health uses the original capture time, including after a delayed retry. Dump size is bounded by available storage, reserving space for encryption and 5 GiB headroom. Both local and remote completed archives expire after seven days. Restrict the remote directory to this application; the retention command owns the `compatlab-*.clb` namespace there.
 
 Restore procedure:

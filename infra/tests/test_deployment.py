@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import fcntl
 import hashlib
 import importlib.util
 import io
@@ -29,6 +30,53 @@ def manifest(sha):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_compose_up_waits_for_backup_and_releases_before_migration(self):
+        unit = (Path(deploy.__file__).parent / "compatlab-backup.service").read_text()
+        self.assertIn(f"flock -w 600 {deploy.BACKUP_LOCK} ", unit)
+        for services in (("postgres",), ("web", "control", "proxy")):
+            with self.subTest(services=services), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "backup.lock"
+                with path.open("a") as backup, patch.object(deploy, "BACKUP_LOCK", path):
+                    def finish_backup(seconds):
+                        self.assertEqual(seconds, 1)
+                        fcntl.flock(backup, fcntl.LOCK_UN)
+
+                    def recreate(command, **kwargs):
+                        self.assertIn("up", command)
+                        with self.assertRaises(BlockingIOError):
+                            fcntl.flock(backup, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+                    fcntl.flock(backup, fcntl.LOCK_EX)
+                    with patch.object(deploy.time, "sleep", side_effect=finish_backup) as wait, \
+                         patch.object(deploy, "run", side_effect=recreate) as run:
+                        deploy.compose(Path(directory), "up", "-d", "--wait", *services)
+                        wait.assert_called_once()
+                        run.assert_called_once()
+                    fcntl.flock(backup, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_backup_timeout_never_starts_up_and_pull_does_not_wait(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "backup.lock"
+            with path.open("a") as backup, patch.object(deploy, "BACKUP_LOCK", path), \
+                 patch.object(deploy, "run") as run, \
+                 patch.object(deploy.time, "monotonic", side_effect=[0, 600]):
+                fcntl.flock(backup, fcntl.LOCK_EX)
+                deploy.compose(Path(directory), "pull", "postgres")
+                with self.assertRaisesRegex(RuntimeError, "backup lock"):
+                    deploy.compose(Path(directory), "up", "-d", "--wait", "postgres")
+                run.assert_called_once()
+                self.assertIn("pull", run.call_args.args[0])
+
+    def test_failed_recreation_releases_backup_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "backup.lock"
+            with patch.object(deploy, "BACKUP_LOCK", path), \
+                 patch.object(deploy, "run", side_effect=RuntimeError("compose failed")):
+                with self.assertRaisesRegex(RuntimeError, "compose failed"):
+                    deploy.compose(Path(directory), "up", "-d", "--wait", "postgres")
+            with path.open("a") as backup:
+                fcntl.flock(backup, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     def test_rejects_bundle_without_execution_assets(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

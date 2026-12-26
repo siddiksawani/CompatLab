@@ -20,6 +20,7 @@ CONFIG = Path("/etc/compatlab")
 STATE = Path("/var/lib/compatlab-deploy")
 NODE = "/opt/compatlab-node/bin/node"
 CURRENT = Path("/opt/compatlab/current")
+BACKUP_LOCK = Path("/run/compatlab-backup.lock")
 
 
 def run(args, *, cwd=None, data=None, timeout=120, env=None):
@@ -56,7 +57,22 @@ def admin(directory, *arguments, migrate=False):
 
 def compose(directory, *arguments, data=None, timeout=180):
     env = {**os.environ, "COMPATLAB_CONFIG_DIR": str(CONFIG)}
-    return run(["docker", "compose", "--project-name", "compatlab-prod", "--env-file", directory / "release.env", "--file", directory / "infra/compose.yaml", *arguments], env=env, data=data, timeout=timeout)
+    command = ["docker", "compose", "--project-name", "compatlab-prod", "--env-file", directory / "release.env", "--file", directory / "infra/compose.yaml", *arguments]
+    if arguments[0] != "up":
+        return run(command, env=env, data=data, timeout=timeout)
+    # Even a web-only up can recreate postgres via depends_on. Release before
+    # the migration requests its own backup through systemd.
+    with BACKUP_LOCK.open("a") as lock:
+        deadline = time.monotonic() + 600
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Timed out waiting for the CompatLab backup lock.")
+                time.sleep(1)
+        return run(command, env=env, data=data, timeout=timeout)
 
 
 def write_release_env(directory, manifest):
