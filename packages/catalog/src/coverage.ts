@@ -161,11 +161,12 @@ export async function prioritizeCoverage(
   db: CatalogDatabase,
   rawMatrixId: string,
   read: (name: string) => Promise<Counts> = weeklyDownloads,
+  wait?: (ms: number) => Promise<void>,
 ) {
   const matrixId = uuidSchema.parse(rawMatrixId);
   const empty = { added: 0, selected: [], failed: [] };
   if (!(await catalogTransaction(db, (tx) => rankCapacity(tx, matrixId)))) return empty;
-  const { counts, failures: failed } = await readDemand(read);
+  const { counts, failures: failed } = await readDemand(read, wait);
   // Read large payloads without holding the shared admission lock.
   const { revision, project } = await db.transaction(
     async (tx) => ({

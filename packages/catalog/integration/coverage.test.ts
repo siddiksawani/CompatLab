@@ -316,7 +316,7 @@ it("admits a single daily ranked batch without replacing queued or blocked work"
     if (name === "glob") throw new Error("counts unavailable");
     return new Map([["4.2.11", 100000000]]);
   });
-  const run = () => prioritizeCoverage(catalog.db, matrixId, read);
+  const run = () => prioritizeCoverage(catalog.db, matrixId, read, async () => {});
   expect((await run()).added).toBe(0);
   expect(read).not.toHaveBeenCalled();
   await setCoveragePaused(catalog.db, false, actor);
@@ -346,10 +346,15 @@ it("reduces the ranked batch to fit the outstanding queue even if work arrives d
     name: `reviewed-${i}`,
     version: "1.0.0",
   }));
-  const result = await prioritizeCoverage(catalog.db, matrixId, async (name) => {
-    if (name === "graceful-fs") await addCoverageTargets(catalog.db, matrixId, existing, actor);
-    return new Map();
-  });
+  const result = await prioritizeCoverage(
+    catalog.db,
+    matrixId,
+    async (name) => {
+      if (name === "graceful-fs") await addCoverageTargets(catalog.db, matrixId, existing, actor);
+      return new Map();
+    },
+    async () => {},
+  );
   expect(result.added).toBe(2);
   expect((await coverageStatus(catalog.db)).targets).toHaveLength(24);
   expect(await countScans()).toBe(0);
@@ -368,16 +373,21 @@ it("does not fetch demand when pending and submitted targets fill the ranking bu
     count: 1,
   });
   const read = vi.fn(async () => new Map<string, number>());
-  expect((await prioritizeCoverage(catalog.db, matrixId, read)).added).toBe(0);
+  expect((await prioritizeCoverage(catalog.db, matrixId, read, async () => {})).added).toBe(0);
   expect(read).not.toHaveBeenCalled();
 });
 
 it("respects new operator pauses during download reads", async () => {
   await setCoveragePaused(catalog.db, false, actor);
-  const result = await prioritizeCoverage(catalog.db, matrixId, async (name) => {
-    if (name === "graceful-fs") await setCoveragePaused(catalog.db, true, actor);
-    return new Map();
-  });
+  const result = await prioritizeCoverage(
+    catalog.db,
+    matrixId,
+    async (name) => {
+      if (name === "graceful-fs") await setCoveragePaused(catalog.db, true, actor);
+      return new Map();
+    },
+    async () => {},
+  );
   expect(result.added).toBe(0);
   expect((await coverageStatus(catalog.db)).targets).toHaveLength(0);
 });
