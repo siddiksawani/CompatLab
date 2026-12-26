@@ -408,12 +408,13 @@ additional missing versions (up to 15), 20 for weekly downloads (log10 of one pl
 capped at 100 million), and 10 for earlier-environment evidence needing a refresh.
 [Weekly npm counts](https://github.com/npm/registry/blob/main/docs/download-counts.md)
 include automation. The service requests each reviewed name once in batches of four with a
-two-second timeout. When the pool exceeds 40 names it waits 65 seconds after the first 40
-attempts before fetching the rest. This stays within the tested pool bound of 80 names and
-reduces burst traffic. The December 26 run lost all counts after the first 40 requests.
-The pause happens outside database transactions. The five-minute service timeout allows for
-the latest-tag requests, both download windows and the pause. A missing or unavailable count contributes zero and request failures
-appear under `ranked.failed` in the service journal. Existing latest checks remain independent.
+two-second timeout. The watch waits 32 seconds between batches outside database transactions.
+This limits bursts to four requests and leaves room in the 15-minute service timeout for
+up to 80 reviewed names plus the separate latest-tag checks. A production test with two
+large groups hit HTTP 429 even after a 65-second gap. On a 429 the watch finishes the current
+batch and stops asking for counts for the rest of that run. Unavailable names, including
+those skipped after throttling, appear under `ranked.failed` in the service journal. A missing
+count contributes zero. Existing latest checks remain independent.
 Recompute marginal gains after each choice and take at most one version per name per batch.
 Current evidence, excluded versions, operator skips and already queued work are ineligible.
 The journal shows the selected pins and scores. Check actual outcomes with
