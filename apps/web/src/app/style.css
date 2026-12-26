@@ -1394,6 +1394,12 @@ summary {
 .scan-list li .result {
   margin-top: 4px;
 }
+.scan-peer {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  padding: 10px 12px;
+}
 .range-reference {
   flex-basis: 100%;
   overflow-wrap: anywhere;

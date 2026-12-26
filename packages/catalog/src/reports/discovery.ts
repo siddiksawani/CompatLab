@@ -3,6 +3,7 @@ import {
   compatibilityOutcomeSchema,
   dependencyReportSchema,
   hostedReportSchema,
+  normalizedFailureSchema,
   reportCellSchema,
 } from "@compatlab/contracts";
 import { sql } from "drizzle-orm";
@@ -238,9 +239,10 @@ function selectedVersions(matrixId: string) {
 const projectPreview = previewSchema.extend({
   cells: z
     .array(
-      reportCellSchema
-        .pick({ profileId: true, mode: true, outcome: true })
-        .extend({ group: z.literal("root") }),
+      reportCellSchema.pick({ profileId: true, mode: true, outcome: true }).extend({
+        group: z.literal("root"),
+        optionalPeer: normalizedFailureSchema.shape.optionalPeer.unwrap().nullable(),
+      }),
     )
     .min(1)
     .max(64),
@@ -280,7 +282,9 @@ export async function discoverProjectCatalog(
         'preparation',jsonb_build_object('outcome',parts."preparation"->'outcome'),
         'cells',(SELECT jsonb_agg(jsonb_build_object(
           'profileId',cell->'profileId','group',cell->'group','mode',cell->'mode',
-          'outcome',cell->'outcome') ORDER BY position)
+          'outcome',cell->'outcome', 'optionalPeer', CASE
+            WHEN cell#>>'{entries,0,failure,classification}'='optional_peer_missing'
+            THEN cell#>'{entries,0,failure,optionalPeer}' END) ORDER BY position)
           FROM jsonb_array_elements(parts."cells") WITH ORDINALITY AS entries(cell,position) WHERE cell->>'group'='root')
       ) AS preview
     ${selectedVersions(matrixId)}

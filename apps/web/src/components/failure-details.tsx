@@ -9,9 +9,9 @@ export function FailureDetails({ failure }: { failure: NormalizedFailure }) {
             Requires optional peer: <code>{failure.optionalPeer.name}</code>
           </strong>
           <br />
-          Declared range: <code>{failure.optionalPeer.range}</code>. This dependency was not
-          installed in the tested snapshot. Compatibility for this entry is inconclusive; the
-          loading error does not establish a runtime incompatibility.
+          Declared range: <code>{failure.optionalPeer.range}</code>. The install could finish
+          without this peer, but this entry tried to load it. It was absent from the tested
+          snapshot. Runtime compatibility for this entry is inconclusive.
         </p>
       )}
       <p>

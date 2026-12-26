@@ -1,13 +1,17 @@
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { wholeLock } from "../../apps/web/src/components/additional-locks";
-import { decodeCatalog, type ProjectReport } from "../../apps/web/src/components/project-catalog";
+import {
+  decodeCatalog,
+  type ProjectReport,
+  peerNotes,
+} from "../../apps/web/src/components/project-catalog";
 import {
   matchDependencies,
   maxInputBytes,
   projectDependencies,
 } from "../../apps/web/src/components/project-dependencies";
-import { parsePublicIndex } from "../../apps/web/src/components/public-index";
+import { parsePublicIndex, peerHeader } from "../../apps/web/src/components/public-index";
 import { version } from "./manifest.json";
 
 const usage = `compatlab [file] [--runtime node|bun|deno] [--mode import|require] [--no-dev] [--json]
@@ -51,6 +55,7 @@ function readProject(input?: string) {
 async function download(request: typeof fetch) {
   try {
     const response = await request(endpoint, {
+      headers: { [peerHeader]: "1" },
       redirect: "error",
       signal: AbortSignal.timeout(15000),
     });
@@ -111,6 +116,7 @@ export async function run(args: string[], request = fetch) {
   const entries = projectDependencies(text, !values["no-dev"]);
   const index = await download(request);
   const matches = matchDependencies(entries, decodeCatalog(index));
+  const names = new Set(matches.map((row) => row.name));
   const rows = matches.map(({ name, spec, source, report, reference, direct }) => {
     const common = { name, spec, source, direct };
     if (!report)
@@ -128,8 +134,15 @@ export async function run(args: string[], request = fetch) {
         profile: p.profileId,
         outcome: p[mode === "import" ? "esm" : "commonjs"] ?? "unknown",
       }));
+    const notes = peerNotes(
+      report,
+      mode === "import" ? "esm" : "commonjs",
+      results.map((p) => p.runtime),
+      names,
+    );
     return {
       ...common,
+      ...(notes.length ? { peerNotes: notes } : {}),
       status: "exact" as const,
       via: report.via,
       current: report.current,
@@ -194,6 +207,7 @@ export async function run(args: string[], request = fetch) {
     const outcomes = row.results.map((p) => `${p.runtime} ${p.outcome}`).join(", ") || "unknown";
     lines.push(
       `${key}  ${outcomes}${row.via ? ` · via ${row.via}` : ""}${row.current ? "" : " · earlier environment"}${row.complete ? "" : " · partial coverage"}`,
+      ...(row.peerNotes ?? []).map((note) => `  ${note}`),
       `  ${row.url}`,
     );
   }

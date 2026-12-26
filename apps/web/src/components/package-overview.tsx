@@ -83,8 +83,8 @@ export async function PackageOverview({ overview }: { overview: Overview }) {
         )}
         {!!peerNames.length && (
           <p>
-            Check your project for missing optional peers including{" "}
-            {peerNames.slice(0, 5).join(", ")}.
+            Some entries needed optional peers missing from the test install, including{" "}
+            {peerNames.slice(0, 5).join(", ")}. Check which paths your app uses.
           </p>
         )}
         <div className="actions">

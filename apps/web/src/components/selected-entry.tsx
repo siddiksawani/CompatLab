@@ -73,8 +73,8 @@ export async function SelectedEntry({
       )}
       {entry.failure?.optionalPeer && (
         <p>
-          Provide the declared peer in your application and test the affected feature. This report
-          does not establish that adding it resolves the failure.
+          If you use this entry, try the same load in a disposable project with and without the
+          declared peer. Keep the runtime and package versions fixed, then test the feature itself.
         </p>
       )}
       <p className="fine">

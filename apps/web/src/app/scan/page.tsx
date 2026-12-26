@@ -64,6 +64,12 @@ export default function ScanPage() {
         match. Peer declarations alone are excluded.
       </p>
       <p>
+        An optional peer can be skipped at install time and still be required by an import. A
+        missing peer note describes the named runtime in our test install. Even if your lockfile
+        lists the peer, check that the package can resolve it. Repeat the load with and without the
+        peer, then test the feature you need.
+      </p>
+      <p>
         A dependency without its own report can still match if we loaded it while testing another
         package. Those rows name that package and version. The dependency’s own dependencies may
         resolve to different versions in your project.

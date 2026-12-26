@@ -61,6 +61,7 @@ it("downloads one fixed catalog and keeps project identifiers local", async () =
   );
   expect(request).toHaveBeenCalledTimes(1);
   expect(request).toHaveBeenCalledWith("https://compatlab.me/api/v1/project-catalog", {
+    headers: { "X-CompatLab-Peer-Context": "1" },
     redirect: "error",
     signal: expect.any(AbortSignal),
   });
@@ -148,4 +149,37 @@ it("keeps direct versions and gaps above transitive entries in the terminal", as
   expect(
     json.rows.filter((r: { direct?: true }) => r.direct).map((r: { name: string }) => r.name),
   ).toEqual(["child", "other"]);
+});
+
+it("keeps peer explanations with the observed root and method, including under a failed runtime filter", async () => {
+  const fetchPeers = async () => Response.json({ ...index, peers: [[0, 3, "child", "^2"]] });
+  const args = [file, "--mode", "require"];
+  const data = JSON.parse(await run([...args, "--json"], fetchPeers));
+  expect(data.rows[0].peerNotes[0]).toContain(
+    "Node.js 22.0.0 reported a missing optional peer during require: child (^2)",
+  );
+  expect(data.rows[0].peerNotes[0]).toContain("Your file lists it");
+  expect(data.rows[1]).not.toHaveProperty("peerNotes");
+  const bun = await run([...args, "--runtime", "bun"], fetchPeers);
+  expect(bun).toContain("separate failed load is unconfirmed");
+  expect(bun).not.toContain("Bun 1.0.0 reported");
+  expect(await run([file], fetchPeers)).not.toContain("missing optional peer");
+  expect(await run([...args, "--runtime", "deno"], fetchPeers)).not.toContain(
+    "missing optional peer",
+  );
+});
+
+it("rejects peer notes with invalid references, control characters or ambiguous evidence", async () => {
+  const peer = [0, 3, "child", "^2"];
+  for (const peers of [
+    [[0, 0, "child", "*"]],
+    [[0, 4, "child", "*"]],
+    [[3, 3, "child", "*"]],
+    [[0, 3, "child", "x\ny"]],
+    [peer, peer],
+  ]) {
+    await expect(run([file], async () => Response.json({ ...index, peers }))).rejects.toThrow(
+      "validate",
+    );
+  }
 });

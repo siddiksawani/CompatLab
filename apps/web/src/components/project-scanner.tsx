@@ -3,7 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { wholeLock } from "./additional-locks";
 import { recordBrowserAction } from "./browser-activity";
 import { labels } from "./labels";
-import { decodeCatalog, type ProjectCatalog, type ProjectReport } from "./project-catalog";
+import {
+  decodeCatalog,
+  type ProjectCatalog,
+  type ProjectReport,
+  peerNotes,
+} from "./project-catalog";
 import { matchDependencies, maxInputBytes, projectDependencies } from "./project-dependencies";
 
 function compare(text: string, dev: boolean, reports: ProjectReport[]) {
@@ -13,6 +18,7 @@ function compare(text: string, dev: boolean, reports: ProjectReport[]) {
     const gaps = rows.filter((row) => !row.report);
     gaps.sort((a, b) => Number(!!b.reference) - Number(!!a.reference));
     return {
+      names: new Set(rows.map((row) => row.name)),
       direct: rows.filter((item) => item.direct),
       matches: rows.filter((row) => row.report),
       gaps,
@@ -383,6 +389,16 @@ export function ProjectScanner({
                           </div>
                         );
                       })}
+                      {peerNotes(
+                        report,
+                        mode,
+                        profiles.map((p) => p.runtime),
+                        comparison.names,
+                      ).map((note) => (
+                        <div className="scan-peer" key={note}>
+                          {note}
+                        </div>
+                      ))}
                     </li>
                   );
                 })}

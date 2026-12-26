@@ -106,13 +106,15 @@ const fixtureServer = createServer(async (request, response) => {
         "/execute",
         "/execute-mixed",
         "/execute-optional-peers",
+        "/execute-root-peer",
         "/execute-value-types",
         "/execute-omitted",
         "/execute-dependencies",
       ].includes(request.url)
     ) {
       const mixed = request.url === "/execute-mixed";
-      const optionalPeers = request.url === "/execute-optional-peers";
+      const rootPeer = request.url === "/execute-root-peer";
+      const optionalPeers = rootPeer || request.url === "/execute-optional-peers";
       sessionId = randomUUID();
       await catalog.pool.query(
         "UPDATE workers SET recovery_required=true,state='drained',session_id=NULL",
@@ -170,18 +172,24 @@ const fixtureServer = createServer(async (request, response) => {
             for (const observation of evidence.observations)
               if (observation.outcome === "pass") observation.valueType = "undefined";
           }
-          if ((mixed || optionalPeers) && job.group === "subpaths") {
-            evidence.observations[1] = {
-              index: 1,
+          const missingRoot =
+            rootPeer && job.group === "root" && job.mode === "esm" && job.image.kind !== "deno";
+          if (missingRoot || ((mixed || optionalPeers) && job.group === "subpaths")) {
+            const index = missingRoot ? 0 : 1;
+            evidence.observations[index] = {
+              index,
               outcome: "fail",
               durationMs: 1,
               resolvedTo: null,
               error: {
                 name: "Error",
                 code: "ERR_MODULE_NOT_FOUND",
-                message: optionalPeers
-                  ? "Cannot find package '@fixture/renderer' imported from /workspace/node_modules/fixture/missing.js"
-                  : "Authored missing export fixture.",
+                message:
+                  missingRoot && job.image.kind === "bun"
+                    ? "Unexplained failure."
+                    : optionalPeers
+                      ? "Cannot find package '@fixture/renderer' imported from /workspace/node_modules/fixture/missing.js"
+                      : "Authored missing export fixture.",
               },
             };
           }

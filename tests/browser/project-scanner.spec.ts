@@ -392,3 +392,62 @@ test("offers copyable npm commands without sending a project or starting a scan"
   }
   expect(await (await fixture(request, "counts")).json()).toEqual(before);
 });
+
+test("explains a missing root peer without borrowing evidence from subpaths or other runtimes", async ({
+  page,
+  request,
+}) => {
+  await fixture(request, "reset");
+  await requestScan(page, "compatlab-browser-fixture");
+  await finish(page, request, "execute-root-peer");
+  const notice = page.getByRole("complementary", { name: "Optional peer requirements" });
+  await expect(notice).toContainText("@fixture/renderer · declared range ^2.0.0");
+  await notice.getByRole("link", { name: /Node.js 24.*import compatlab-browser-fixture$/ }).click();
+  await expect(page.locator("#selected-result")).toContainText(
+    "Requires optional peer: @fixture/renderer",
+  );
+  const path = "/api/v1/project-catalog";
+  const old = await request.get(path);
+  expect(await old.json()).not.toHaveProperty("peers");
+  const context = await request.get(path, {
+    headers: { "X-CompatLab-Peer-Context": "1", "If-None-Match": old.headers().etag ?? "" },
+  });
+  expect(context.status()).toBe(200);
+  expect(context.headers().vary?.toLowerCase()).toContain("x-compatlab-peer-context");
+  expect((await context.json()).peers).toEqual([
+    [0, 0, "@fixture/renderer", "^2.0.0"],
+    [0, 2, "@fixture/renderer", "^2.0.0"],
+  ]);
+  await page.goto("/scan");
+  const input = page.locator("#project-file");
+  const choose = async (listed: boolean) =>
+    input.setInputFiles({
+      name: "package.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          dependencies: {
+            "compatlab-browser-fixture": "1.0.0",
+            ...(listed ? { "@fixture/renderer": "^2" } : {}),
+          },
+        }),
+      ),
+    });
+  await choose(false);
+  const note = page.locator(".scan-peer");
+  await expect(note).toContainText("try the declared range");
+  await choose(true);
+  await expect(note).toContainText("Your file lists it");
+  const runtime = page.getByRole("combobox", { name: "Runtime", exact: true });
+  await runtime.selectOption("Bun");
+  await expect(note).toContainText(
+    "Node.js 24.21.0, Node.js 26.10.0 reported a missing optional peer during import",
+  );
+  await expect(note).toContainText("separate failed load is unconfirmed");
+  await expectResponsiveLayout(page);
+  await runtime.selectOption("Deno");
+  await expect(note).toHaveCount(0);
+  await runtime.selectOption("All runtimes");
+  await page.getByRole("combobox", { name: "Root loading method" }).selectOption("commonjs");
+  await expect(note).toHaveCount(0);
+});
