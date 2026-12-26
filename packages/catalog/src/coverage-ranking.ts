@@ -34,11 +34,16 @@ export async function weeklyDownloads(name: string, request = fetch) {
   return new Map(Object.entries(result.downloads));
 }
 
+// Preselect names by marginal gain before looking up any weekly counts.
+export function demandShortlist(signals: Omit<CoverageSignals, "counts">) {
+  return rankCoverage({ ...signals, counts: new Map() }, 72).map(({ name }) => name);
+}
+
 export async function readDemand(
+  names: readonly string[],
   read: (name: string) => Promise<Counts>,
   wait: (ms: number) => Promise<void> = delay,
 ) {
-  const names = [...new Set(reviewedPins.map(([name]) => name))];
   const counts: Counts = new Map();
   const failures: string[] = [];
   let rateLimited = false;

@@ -376,7 +376,7 @@ blocked or failed targets through coverage-status. The watch never retries termi
 
 ### Ranked exact versions
 
-After the latest-tag check, the same service can enqueue up to 12 additional exact versions
+After the latest-tag check, the same service can enqueue up to 24 additional exact versions
 once per UTC day. This is a selection budget. The worker still admits at most one coverage
 scan at a time and ten per hour across all coverage sources. The ranking step counts pending
 and submitted targets across all matrices before fetching demand and again before enqueueing.
@@ -394,8 +394,10 @@ npm lockfiles by repository and SHA-256. These are the discovery files from the 
 comparison. The other 11 projects were held out. Update `coverage-pins.ts` in a reviewed PR
 when refreshing the sample. Count each exact npm name/version once per file, exclude alternate
 sources, and keep missing versions seen in at least three projects for reviewed package names.
-The December 25 expansion adds 96 pins to the initial 71, for 167 exact versions across
-74 names. These additional pins had npm metadata with matching identity, SHA-512 integrity,
+The December 26 expansion adds 280 reviewed pins to the previous 167, for 447 exact versions
+across 312 names. The new set focuses on remaining gaps in at least five discovery projects
+or at least five potential missing children, subject to the three-project floor. These
+additional pins had npm metadata with matching identity, SHA-512 integrity,
 no deprecation marker, no OS or CPU restriction and no install hooks when reviewed. A pin
 already covered by the active matrix or queued by an operator is skipped. For each pin, follow dependencies
 through integrity-bearing top-level node_modules entries. Record missing non-@types children
@@ -407,15 +409,18 @@ The ranking starts with 40 points for lockfile frequency (linear up to 35 projec
 additional missing versions (up to 15), 20 for weekly downloads (log10 of one plus downloads,
 capped at 100 million), and 10 for earlier-environment evidence needing a refresh.
 [Weekly npm counts](https://github.com/npm/registry/blob/main/docs/download-counts.md)
-include automation. The service requests each reviewed name once in batches of four with a
+include automation. First rank eligible pins with download counts set to zero to shortlist
+up to 72 distinct names. Only those names compete in this run. A less frequent pin with
+many weekly downloads may have to wait for later runs. The shortlist changes as gaps close.
+Fetch weekly counts for each shortlisted name once in batches of four with a
 two-second timeout. The watch waits 32 seconds between batches outside database transactions.
 This limits bursts to four requests and leaves room in the 15-minute service timeout for
-up to 80 reviewed names plus the separate latest-tag checks. A production test with two
+up to 72 lookups plus the separate latest-tag checks. A production test with two
 large groups hit HTTP 429 even after a 65-second gap. On a 429 the watch finishes the current
 batch and stops asking for counts for the rest of that run. Unavailable names, including
 those skipped after throttling, appear under `ranked.failed` in the service journal. A missing
 count contributes zero. Existing latest checks remain independent.
-Recompute marginal gains after each choice and take at most one version per name per batch.
+Refresh the catalog and recheck exclusions after the network calls. Recompute marginal gains after each choice and take at most one version per name per batch.
 Current evidence, excluded versions, operator skips and already queued work are ineligible.
 The journal shows the selected pins and scores. Check actual outcomes with
 `sudo compatlab-admin coverage-status`.

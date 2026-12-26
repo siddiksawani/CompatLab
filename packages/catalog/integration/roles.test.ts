@@ -14,6 +14,7 @@ import {
   setAdmissionPaused,
   setCoveragePaused,
   setWorkerGuard,
+  skipCoverageTarget,
 } from "../src/index.js";
 import { lookupRecorder } from "../src/public/measurement.js";
 import { usageRecorder } from "../src/public/usage.js";
@@ -111,11 +112,21 @@ it("keeps the ranked daily cap under the production audit identity trigger", asy
   await setCoveragePaused(operator.db, false, actor);
   try {
     const read = async () => new Map<string, number>();
-    expect((await prioritizeCoverage(operator.db, matrixId, read, async () => {})).added).toBe(12);
+    const occupied = await operator.pool.query(
+      "SELECT id FROM coverage_targets WHERE state IN ('pending','submitted')",
+    );
+    expect((await prioritizeCoverage(operator.db, matrixId, read, async () => {})).added).toBe(
+      24 - occupied.rows.length,
+    );
     const event = await operator.pool.query(
       "SELECT actor FROM audit_events WHERE action='coverage_targets_added' AND details->>'claimedActor'='operator:coverage-ranking'",
     );
     expect(event.rows).toEqual([{ actor: `database:${roles[2]}` }]);
+    // Reopen a slot so only the audit event prevents a second ranked batch.
+    const pending = await operator.pool.query(
+      "SELECT id FROM coverage_targets WHERE state='pending' LIMIT 1",
+    );
+    await skipCoverageTarget(operator.db, pending.rows[0].id, actor);
     expect((await prioritizeCoverage(operator.db, matrixId, read, async () => {})).added).toBe(0);
   } finally {
     await setCoveragePaused(operator.db, true, actor);
