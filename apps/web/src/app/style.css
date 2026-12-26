@@ -1351,6 +1351,30 @@ summary {
   background: white;
   color: var(--ink);
 }
+.scan-direct {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 18px;
+  background: var(--soft);
+  border-left: 3px solid var(--accent);
+}
+.scan-direct label {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.scan-direct-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--accent);
+}
 .scan-list {
   padding: 0;
   list-style: none;

@@ -7,6 +7,7 @@ const maxEntries = 5000;
 
 type Entry = {
   manifestRange?: true;
+  direct?: true;
   name: string;
   spec: string;
   source: "npm" | "external" | "unresolved";
@@ -66,25 +67,34 @@ export function projectDependencies(text: string, includeDev: boolean) {
     if (++seen > maxEntries)
       throw new Error("Choose a smaller file with up to 5,000 dependency entries.");
   }
-  function add(item: Entry) {
-    entries.set(JSON.stringify([item.name, item.spec, item.source]), item);
+  function add(item: Entry, direct = false) {
+    const key = JSON.stringify([item.name, item.spec, item.source]);
+    if (direct) item.direct = true;
+    if (!entries.has(key) || direct) entries.set(key, item);
   }
   if (format) {
-    additionalEntries(format, source, (name, version, external) => {
+    additionalEntries(format, source, (name, version, external, direct) => {
       count();
-      add(dependency(name, external ? "link" : version, external));
+      add(dependency(name, external ? "link" : version, external), direct);
     });
   } else if (isPnpm) {
-    pnpmEntries(source, includeDev, count, (name, version, external) =>
-      add(dependency(name, version, external)),
+    pnpmEntries(source, includeDev, count, (name, version, external, direct) =>
+      add(dependency(name, version, external), direct),
     );
   } else if (input.lockfileVersion === 2 || input.lockfileVersion === 3) {
-    for (const [path, raw] of Object.entries(record(input.packages))) {
+    const packages = record(input.packages);
+    const root = record(packages[""] ?? {});
+    const declared = new Set([
+      ...Object.keys(record(root.dependencies ?? {})),
+      ...Object.keys(record(root.optionalDependencies ?? {})),
+    ]);
+    for (const [path, raw] of Object.entries(packages)) {
       count();
       const pkg = record(raw);
       if (!path || (!includeDev && pkg.dev === true)) continue;
       const match = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(path);
-      if (match?.[1]) add(locked(match[1], pkg));
+      const name = match?.[1];
+      if (name) add(locked(name, pkg), path === `node_modules/${name}` && declared.has(name));
     }
   } else if (input.lockfileVersion === 1) {
     const stack = [record(input.dependencies)];
@@ -107,7 +117,7 @@ export function projectDependencies(text: string, includeDev: boolean) {
         count();
         const item = dependency(name, spec, false);
         if (item.source === "unresolved") item.manifestRange = true;
-        add(item);
+        add(item, field !== "devDependencies");
       }
     }
   } else {

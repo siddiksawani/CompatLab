@@ -111,8 +111,8 @@ export async function run(args: string[], request = fetch) {
   const entries = projectDependencies(text, !values["no-dev"]);
   const index = await download(request);
   const matches = matchDependencies(entries, decodeCatalog(index));
-  const rows = matches.map(({ name, spec, source, report, reference }) => {
-    const common = { name, spec, source };
+  const rows = matches.map(({ name, spec, source, report, reference, direct }) => {
+    const common = { name, spec, source, direct };
     if (!report)
       return {
         ...common,
@@ -141,6 +141,11 @@ export async function run(args: string[], request = fetch) {
   });
   const exact = rows.filter((r) => r.status === "exact");
   const failures = exact.filter((r) => r.results.some((p) => p.outcome === "fail"));
+  const direct = rows.filter((r) => r.direct);
+  const directSummary = {
+    total: direct.length,
+    exact: direct.filter((r) => r.status === "exact").length,
+  };
   const summary = {
     total: rows.length,
     exact: exact.length,
@@ -155,6 +160,7 @@ export async function run(args: string[], request = fetch) {
       wholeLock: whole,
       limited: index.limited,
       summary,
+      direct: directSummary,
       rows,
     });
   const lines = [
@@ -162,15 +168,23 @@ export async function run(args: string[], request = fetch) {
     `${summary.exact} of ${summary.total} exact matches · ${summary.unmatched} unmatched · ${summary.withFailures} with observed failures`,
     "Loading evidence only. Missing results are unknown. Use --json for every row.",
   ];
+  if (direct.length)
+    lines.push(
+      `Direct dependencies · ${directSummary.exact} of ${direct.length} exact matches (excluding dev-only)`,
+    );
+  else lines.push("No direct runtime entries identified.");
   if (index.limited) lines.push("The public catalog is truncated.");
   if (whole) lines.push("Whole lockfile including development dependencies.");
   const shown = [
     ...failures,
     ...exact.filter((r) => !failures.includes(r)),
     ...rows.filter((r) => r.status === "unknown"),
-  ];
+  ].sort((a, b) => Number(!!b.direct) - Number(!!a.direct));
   for (const row of shown.slice(0, 25)) {
-    const key = `${row.name}@${row.spec}`.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "?");
+    const key = `${row.direct ? "[direct] " : ""}${row.name}@${row.spec}`.replace(
+      /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+      "?",
+    );
     if (row.status === "unknown") {
       lines.push(
         `${key}  unknown${row.reference ? ` · reference only ${row.reference.version} ${row.reference.url}` : ""}`,
@@ -183,6 +197,9 @@ export async function run(args: string[], request = fetch) {
       `  ${row.url}`,
     );
   }
-  if (shown.length > 25) lines.push(`Showing 25 of ${shown.length} rows, failures first.`);
+  if (shown.length > 25)
+    lines.push(
+      `Showing 25 of ${shown.length} rows. Direct entries first, then others. Failures first within each group.`,
+    );
   return lines.join("\n").replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === "\n" ? c : "?"));
 }

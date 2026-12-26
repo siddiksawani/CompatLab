@@ -181,6 +181,33 @@ test("matches installed dependencies and links the package that loaded them", as
         .analyze()
     ).violations,
   ).toEqual([]);
+  await page.locator("#project-file").setInputFiles({
+    name: "package-lock.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          "": { dependencies: { "@fixture/healthy": "^2", unmatched: "1.0.0" } },
+          "node_modules/fixture-broken": { version: "3.0.0" },
+          "node_modules/@fixture/healthy": { version: "2.0.0" },
+          "node_modules/unmatched": { version: "1.0.0" },
+          "node_modules/other": { version: "1.0.0" },
+        },
+      }),
+    ),
+  });
+  await expect(page.locator(".scan-direct")).toContainText("1 of 2 exact matches");
+  await expect(links.first()).toHaveText("@fixture/healthy@2.0.0");
+  await expect(page.locator(".scan-list .scan-direct-tag")).toHaveCount(2);
+  const direct = page.getByLabel("Show only direct dependencies");
+  await direct.check();
+  await expect(page.locator(".scan-list li")).toHaveCount(2);
+  await expect(page.getByText("2 exact matches · 2 unmatched")).toBeVisible();
+  await expect(page.getByText("unmatched 1.0.0")).toBeVisible();
+  await expectResponsiveLayout(page);
+  await direct.uncheck();
+  await expect(page.locator(".scan-list li")).toHaveCount(4);
   await links.first().click();
   await expect(page.locator("#dependencies")).toBeInViewport();
 });

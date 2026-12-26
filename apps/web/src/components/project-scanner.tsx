@@ -13,9 +13,9 @@ function compare(text: string, dev: boolean, reports: ProjectReport[]) {
     const gaps = rows.filter((row) => !row.report);
     gaps.sort((a, b) => Number(!!b.reference) - Number(!!a.reference));
     return {
+      direct: rows.filter((item) => item.direct),
       matches: rows.filter((row) => row.report),
       gaps,
-      suggested: gaps.filter((row) => row.reference).length,
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Couldn’t read this file." };
@@ -48,13 +48,28 @@ export function ProjectScanner({
   const paste = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const format = useMemo(() => wholeLock(text), [text]);
-  const result = useMemo(() => compare(text, dev, reports), [text, dev, reports]);
+  const [onlyDirect, setOnlyDirect] = useState(false);
+  const comparison = useMemo(() => compare(text, dev, reports), [text, dev, reports]);
+  const result = useMemo(() => {
+    if (!comparison?.matches) return null;
+    const { direct, matches, gaps } = comparison;
+    const visible = (row: { direct?: true }) => !onlyDirect || row.direct;
+    const missing = gaps.filter(visible).sort((a, b) => Number(!!b.direct) - Number(!!a.direct));
+    return {
+      direct,
+      matches: matches.filter(visible),
+      gaps: missing,
+      suggested: missing.filter((row) => row.reference).length,
+    };
+  }, [comparison, onlyDirect]);
   const matches = useMemo(() => {
     const failed = (report: ProjectReport) =>
       report.profiles.some((p) => includesRuntime(runtime, p.runtime) && p[mode] === "fail");
     return (result?.matches ?? [])
-      .flatMap(({ report }) => (report ? [report] : []))
-      .sort((a, b) => Number(failed(b)) - Number(failed(a)));
+      .flatMap(({ report, direct }) => (report ? [{ ...report, direct }] : []))
+      .sort(
+        (a, b) => Number(!!b.direct) - Number(!!a.direct) || Number(failed(b)) - Number(failed(a)),
+      );
   }, [result, runtime, mode]);
   const inherited = matches.filter((report) => report.via).length;
   const runtimes = [...new Set(reports.flatMap((r) => r.profiles.map((p) => p.runtime)))];
@@ -64,18 +79,18 @@ export function ProjectScanner({
     if (!comparisonId || comparisonId !== sequence.current || comparisonId === measured.current)
       return;
     measured.current = comparisonId;
-    if (!result?.matches) {
+    if (!comparison?.matches) {
       recordBrowserAction("project_file_error");
       return;
     }
     recordBrowserAction(
-      !result.matches.length
+      !comparison.matches.length
         ? "project_none"
-        : result.gaps.length
+        : comparison.gaps.length
           ? "project_partial"
           : "project_all",
     );
-  }, [comparisonId, result]);
+  }, [comparisonId, comparison]);
 
   const reset = useCallback((value = "", keepDraft = false) => {
     setComparisonId(0);
@@ -84,6 +99,7 @@ export function ProjectScanner({
     if (!keepDraft && paste.current) paste.current.value = "";
     setText(value);
     setError("");
+    setOnlyDirect(false);
     setLimit(25);
     setMatchLimit(50);
   }, []);
@@ -154,7 +170,7 @@ export function ProjectScanner({
     }
   }, [text]);
 
-  const message = error || result?.error;
+  const message = error || comparison?.error;
   return (
     <>
       <div className="scan-input">
@@ -229,13 +245,42 @@ export function ProjectScanner({
       </div>
       <noscript>Enable JavaScript to compare your file locally.</noscript>
       {message && <p role="alert">{message}</p>}
-      {result?.matches && (
+      {comparison?.matches && result && (
         <section aria-label="Comparison results">
           <h2 ref={heading} tabIndex={-1} aria-live="polite">
             {!comparisonId && "Example · "}
-            {result.matches.length} exact {result.matches.length === 1 ? "match" : "matches"} ·{" "}
-            {result.gaps.length} unmatched
+            {comparison.matches.length} exact{" "}
+            {comparison.matches.length === 1 ? "match" : "matches"} · {comparison.gaps.length}{" "}
+            unmatched
           </h2>
+          {result.direct.length ? (
+            <div className="scan-direct">
+              <div>
+                <strong>Direct dependencies</strong>
+                <div>
+                  {result.direct.filter((row) => row.report).length} of {result.direct.length} exact
+                  matches
+                </div>
+                <div className="fine">
+                  Declared runtime and optional entries, excluding dev-only packages.
+                </div>
+              </div>
+              {result.direct.length < comparison.matches.length + comparison.gaps.length && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={onlyDirect}
+                    onChange={(event) => setOnlyDirect(event.target.checked)}
+                  />{" "}
+                  Show only direct dependencies
+                </label>
+              )}
+            </div>
+          ) : (
+            <p className="fine">
+              No direct runtime entries identified. Showing all compared entries.
+            </p>
+          )}
           {comparisonId ? (
             <details className="scan-coverage">
               <summary>Did this check help you decide what to test next?</summary>
@@ -290,8 +335,8 @@ export function ProjectScanner({
             <>
               <p className="muted">
                 A match means this version was tested. Runtime results cover the selected root
-                loading method, with failed loads first. The full report includes all recorded
-                checks.
+                loading method. Direct entries come first, with failed loads first in each group.
+                The full report includes all recorded checks.
                 {inherited > 0 &&
                   ` ${inherited} ${inherited === 1 ? "match was" : "matches were"} loaded as an installed dependency of another tested package.`}
               </p>
@@ -311,6 +356,7 @@ export function ProjectScanner({
                         >
                           {report.name}@{report.version}
                         </a>
+                        {report.direct && <span className="scan-direct-tag">Direct</span>}
                         <div className="fine">
                           {report.current ? "Current matrix" : "Earlier matrix"} ·{" "}
                           {report.observedAt?.slice(0, 10) ?? "Undated"}
@@ -372,11 +418,14 @@ export function ProjectScanner({
               <ul className="scan-list">
                 {result.gaps
                   .slice(0, limit)
-                  .map(({ name, spec, source, alternatives, reference }) => (
+                  .map(({ name, spec, source, alternatives, reference, direct }) => (
                     <li key={JSON.stringify([name, spec, source])}>
-                      <code>
-                        {name} {spec}
-                      </code>
+                      <div>
+                        <code>
+                          {name} {spec}
+                        </code>
+                        {direct && <span className="scan-direct-tag">Direct</span>}
+                      </div>
                       <span>
                         {source === "external"
                           ? "Skipped source"

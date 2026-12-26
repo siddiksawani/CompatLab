@@ -123,3 +123,29 @@ it("keeps the private workspace from shadowing the published npx command", async
   expect(checker).toMatchObject({ name: "compatlab", bin: { compatlab: "compatlab.cjs" } });
   expect(await run(["--help"])).toContain("npx compatlab --runtime bun");
 });
+
+it("keeps direct versions and gaps above transitive entries in the terminal", async () => {
+  const lock = join(folder, "package-lock.json");
+  writeFileSync(
+    lock,
+    JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        "": { dependencies: { child: "2.0.0", other: "^1" } },
+        "node_modules/parent": { version: "1.0.0" },
+        "node_modules/child": { version: "2.0.0" },
+        "node_modules/other": { version: "1.0.0" },
+      },
+    }),
+  );
+  const output = await run([lock, "--mode", "require"], fetchIndex());
+  expect(output).toContain("Direct dependencies · 1 of 2");
+  expect(output.indexOf("[direct] child@")).toBeGreaterThan(0);
+  expect(output.indexOf("[direct] other@")).toBeGreaterThan(0);
+  expect(output.indexOf("[direct] other@")).toBeLessThan(output.indexOf("parent@1.0.0  Bun"));
+  const json = JSON.parse(await run([lock, "--json"], fetchIndex()));
+  expect(json.direct).toEqual({ total: 2, exact: 1 });
+  expect(
+    json.rows.filter((r: { direct?: true }) => r.direct).map((r: { name: string }) => r.name),
+  ).toEqual(["child", "other"]);
+});

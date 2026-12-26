@@ -18,6 +18,10 @@ The output lists observed failures first and links to the reports. An exact matc
 
 [Check a file in your browser](https://compatlab.me/scan) · [Try a public example](https://compatlab.me/scan#example) · [How the tests work](https://compatlab.me/methodology)
 
+## Direct dependencies
+
+The terminal prioritizes declared runtime and optional entries before other matches and gaps. Dev-only entries stay in the overall comparison unless filtered. JSON adds a direct summary and marks identified rows with `direct: true`. The checker uses package.json, npm v2/v3 and Bun root declarations, or all pnpm importers. Yarn and npm v1 comparisons keep whole-file results without inferring direct dependencies from package placement.
+
 ## Privacy and limits
 
 The checker reads one local file and fetches the same public [catalog](https://compatlab.me/api/v1/project-catalog) for every project. It sends no file contents or package identifiers, starts no remote scans, installs no project dependencies and runs no project code. Your package manager downloads the checker itself. Terminal output and JSON can contain private dependency names. Keep them out of public CI logs.

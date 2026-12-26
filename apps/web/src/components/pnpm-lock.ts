@@ -28,7 +28,7 @@ export function pnpmEntries(
   text: string,
   includeDev: boolean,
   count: () => void,
-  add: (name: string, version: string, external: boolean) => void,
+  add: (name: string, version: string, external: boolean, direct: boolean) => void,
 ) {
   const lock = readLock(text);
   const legacy = String(lock.lockfileVersion) === "6.0" || lock.lockfileVersion === 6;
@@ -39,17 +39,20 @@ export function pnpmEntries(
   for (const _key of Object.keys(snapshots)) count();
   const seen = new Set<string>();
   const queue: Data[] = [];
-  function visit(parent: Data, dev = false) {
+  function visit(parent: Data, importer = false) {
     for (const field of [
       "dependencies",
       "optionalDependencies",
-      ...(dev ? ["devDependencies"] : []),
+      ...(importer && includeDev ? ["devDependencies"] : []),
     ]) {
       for (const [name, item] of Object.entries(map(parent[field] ?? {}))) {
         const ref = typeof item === "string" ? item : map(item).version;
         if (typeof ref !== "string" || !ref) throw new Error("Invalid pnpm dependency reference.");
         const key = `${(legacy ? "/" : "") + name}@${ref}`;
-        if (seen.has(key)) continue;
+        const direct = importer && field !== "devDependencies";
+        // A dev reference in one importer can be a runtime dependency in another.
+        if (seen.has(key) && !direct) continue;
+        const first = !seen.has(key);
         seen.add(key);
         const version = ref.split("(", 1)[0] ?? "";
         const meta = packages[legacy ? key : `${name}@${version}`];
@@ -60,8 +63,8 @@ export function pnpmEntries(
           !/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(version) ||
           ref.includes("(patch_hash=")
         ) {
-          if (!snapshot) count();
-          add(name, "link", true);
+          if (!snapshot && first) count();
+          add(name, "link", true, direct);
           continue;
         }
         const resolution = map(map(meta).resolution ?? {});
@@ -72,12 +75,12 @@ export function pnpmEntries(
           resolution.repo !== undefined ||
           (tarball !== undefined &&
             (typeof tarball !== "string" || !tarball.startsWith("https://registry.npmjs.org/")));
-        add(name, version, external);
-        queue.push(map(snapshot));
+        add(name, version, external, direct);
+        if (first) queue.push(map(snapshot));
       }
     }
   }
   for (const importer of Object.values(map(lock.importers ?? { ".": lock })))
-    visit(map(importer), includeDev);
+    visit(map(importer), true);
   for (const pkg of queue) visit(pkg);
 }
