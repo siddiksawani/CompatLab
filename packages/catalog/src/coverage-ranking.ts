@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { reviewedPins } from "./coverage-pins.js";
 
@@ -27,11 +28,16 @@ export async function weeklyDownloads(name: string, request = fetch) {
   return new Map(Object.entries(result.downloads));
 }
 
-export async function readDemand(read: (name: string) => Promise<Counts>) {
+export async function readDemand(
+  read: (name: string) => Promise<Counts>,
+  wait: (ms: number) => Promise<void> = delay,
+) {
   const names = [...new Set(reviewedPins.map(([name]) => name))];
   const counts: Counts = new Map();
   const failures: string[] = [];
   for (let i = 0; i < names.length; i += 4) {
+    // Count attempted requests, including failures. Keep the pause outside catalog transactions.
+    if (i > 0 && i % 40 === 0) await wait(65_000);
     await Promise.all(
       names.slice(i, i + 4).map(async (name) => {
         try {

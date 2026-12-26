@@ -1,7 +1,12 @@
 import { assertPackageName, isExactVersion } from "@compatlab/engine";
 import { expect, it, vi } from "vitest";
 import { reviewedPins } from "../src/coverage-pins.js";
-import { type CoverageSignals, rankCoverage, weeklyDownloads } from "../src/coverage-ranking.js";
+import {
+  type CoverageSignals,
+  rankCoverage,
+  readDemand,
+  weeklyDownloads,
+} from "../src/coverage-ranking.js";
 
 it("limits reviewed inputs to distinct public exact pins", () => {
   const seen = new Set();
@@ -65,4 +70,26 @@ it("uses the exact weekly npm endpoint and validates package identity, sizes and
   ]) {
     await expect(weeklyDownloads("pkg", async () => bad)).rejects.toThrow();
   }
+});
+
+it("paces all reviewed names across windows even after a failed request", async () => {
+  const names = [...new Set(reviewedPins.map(([name]) => name))];
+  const windows: string[][] = [[]];
+  const { counts, failures } = await readDemand(
+    async (name) => {
+      windows.at(-1)?.push(name);
+      if (name === names[0]) throw new Error("offline");
+      return new Map([["1.2.3", 42]]);
+    },
+    async (ms) => {
+      expect(ms).toBe(65_000);
+      expect(windows.at(-1)).toHaveLength(40);
+      windows.push([]);
+    },
+  );
+  expect(windows.flat()).toEqual(names);
+  expect(windows).toHaveLength(Math.ceil(names.length / 40));
+  expect(failures).toEqual([names[0]]);
+  expect(counts.size).toBe(names.length - 1);
+  expect(counts.get(`${names.at(-1)}@1.2.3`)).toBe(42);
 });
